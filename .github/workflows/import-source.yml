@@ -1,0 +1,56 @@
+name: Import RealiTrack source
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "RealiTrack-source.zip"
+
+permissions:
+  contents: write
+
+jobs:
+  import-and-verify:
+    name: Import source and verify application
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Extract application source
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f RealiTrack-source.zip
+          mkdir -p "$RUNNER_TEMP/realitrack-source"
+          unzip -q RealiTrack-source.zip -d "$RUNNER_TEMP/realitrack-source"
+          test -f "$RUNNER_TEMP/realitrack-source/RealiTrack-portfolio/package.json"
+          cp -a "$RUNNER_TEMP/realitrack-source/RealiTrack-portfolio/." .
+          rm -f RealiTrack-source.zip
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet; then
+            git commit -m "feat: import RealiTrack React TypeScript application"
+            git push origin HEAD:main
+          fi
+
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Run tests
+        run: npm test
+
+      - name: Build production bundle
+        run: npm run build
