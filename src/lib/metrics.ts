@@ -30,7 +30,8 @@ function physicalProgress(item: Activity['items'][number]): number {
 }
 
 export function itemBudget(item: Activity['items'][number]): number {
-  return nonNegativeFinite(item.plannedVolume) * nonNegativeFinite(item.unitPrice);
+  const budget = nonNegativeFinite(item.plannedVolume) * nonNegativeFinite(item.unitPrice);
+  return Number.isFinite(budget) ? budget : 0;
 }
 
 export function categoryMetrics(activity: Activity): CategoryMetrics[] {

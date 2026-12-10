@@ -51,7 +51,7 @@ describe('financial metrics', () => {
     workspace.activities[0]!.monthlyRealization.atk[0] = -500;
 
     expect(workspaceMetrics(workspace).realized).toBeGreaterThanOrEqual(0);
-    expect(quarterTotals([-5, 10, Number.NaN, 2])).toEqual([10, 0, 0, 0]);
+    expect(quarterTotals([-5, 10, Number.NaN, 2])).toEqual([10, 2, 0, 0]);
   });
 
   it('keeps physical progress numeric when actual volume is invalid', () => {
@@ -60,5 +60,14 @@ describe('financial metrics', () => {
 
     expect(activityMetrics(activity).physicalRate).toBeGreaterThanOrEqual(0);
     expect(Number.isFinite(activityMetrics(activity).physicalRate)).toBe(true);
+  });
+
+  it('does not overflow component budgets for extreme finite values', () => {
+    const item = freshDemoWorkspace().activities[0]!.items[0]!;
+    item.plannedVolume = 1e308;
+    item.unitPrice = 1e308;
+
+    expect(itemBudget(item)).toBe(0);
+    expect(Number.isFinite(itemBudget(item))).toBe(true);
   });
 });

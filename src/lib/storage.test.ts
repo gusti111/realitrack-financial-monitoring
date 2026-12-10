@@ -65,4 +65,10 @@ describe('workspace import validation', () => {
     workspace.activities[0]!.fiscalYear = 1800;
     expect(isWorkspaceData(workspace)).toBe(false);
   });
+
+  it('rejects unsafe numeric magnitudes that could overflow calculations', () => {
+    const workspace = freshDemoWorkspace();
+    workspace.activities[0]!.items[0]!.unitPrice = Number.MAX_SAFE_INTEGER * 2;
+    expect(isWorkspaceData(workspace)).toBe(false);
+  });
 });

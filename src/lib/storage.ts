@@ -18,7 +18,7 @@ function isText(value: unknown, maxLength: number, allowEmpty = false): value is
 }
 
 function isNonNegativeNumber(value: unknown): value is number {
-  return typeof value === 'number' && Number.isFinite(value) && value >= 0;
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= Number.MAX_SAFE_INTEGER;
 }
 
 function isBudgetItem(value: unknown): value is BudgetItem {
@@ -30,6 +30,7 @@ function isBudgetItem(value: unknown): value is BudgetItem {
     && typeof value.plannedVolume === 'number'
     && Number.isFinite(value.plannedVolume)
     && value.plannedVolume > 0
+    && value.plannedVolume <= Number.MAX_SAFE_INTEGER
     && isNonNegativeNumber(value.unitPrice)
     && isNonNegativeNumber(value.actualVolume);
 }

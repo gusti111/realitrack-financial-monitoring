@@ -11,7 +11,8 @@ describe('CSV export', () => {
     'neutralizes spreadsheet formula prefix %j',
     (value) => {
       const csv = buildCsv(['Value'], [[value]]);
-      expect(csv).toContain(`"'${value}"`);
+      const escapedValue = value.replaceAll('"', '""');
+      expect(csv).toContain(`"'${escapedValue}"`);
     },
   );
 
