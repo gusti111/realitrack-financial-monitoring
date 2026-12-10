@@ -2,9 +2,9 @@
 
 **Budget & Activity Realization Monitoring**
 
-RealiTrack is a responsive web application concept for tracking public-sector activity budgets, physical progress, monthly financial realization, and periodic summaries. It is designed as a portfolio-grade business application with a clear domain model and a modular frontend architecture.
+RealiTrack is a responsive web application prototype for tracking activity budgets, physical progress, monthly financial realization, and periodic summaries. It is designed as a portfolio project with a typed domain model and a modular frontend architecture.
 
-> **Current release: v1.0.1 local demo prototype.** Sample figures are illustrative, not official financial data. Workspace data is stored in the current browser using `localStorage`. This release is not a production financial system and must not be used to store confidential or personal information.
+> **Current release: v1.0.1 local demo prototype.** All sample figures are illustrative, not official financial data. Workspace data is stored in the current browser using `localStorage`. This is not a production financial system and must not be used to store confidential or personal information.
 
 ## Technology stack
 
@@ -13,31 +13,32 @@ RealiTrack is a responsive web application concept for tracking public-sector ac
 - **Vite 8** — development server and production bundler.
 - **Lucide React** — consistent interface iconography.
 - **CSS** — custom design tokens, responsive layout, and light/dark themes.
-- **Vitest** — tests for core financial calculations.
-
-The stack reflects current frontend hiring patterns: recent Indonesian LinkedIn listings explicitly mention React, TypeScript, Vite, responsive interfaces, REST API integration, Git workflows, and testing. See the references in the project notes below.
+- **Vitest** — tests for core financial calculations and storage validation.
 
 ## Features
 
 - Dashboard with budget, realization, remaining balance, and physical progress indicators.
 - Activity management with program, funding source, fiscal year, unit, and status metadata.
-- Budget components grouped by seven spending categories.
+- Budget components grouped by spending category.
 - Physical realization tracking by planned and actual volume.
 - Monthly financial realization input by category.
-- Automatic quarter, semester, and annual summaries.
+- Quarter, semester, and annual summaries.
 - CSV export for spreadsheet workflows.
-- JSON backup and restore for workspace data.
+- JSON backup and restore with data validation.
 - Responsive desktop, tablet, and mobile layouts.
 - Light and dark display themes.
 - Demo workspace with clearly identified simulated records.
 
 ## Design system and handoff
 
-See [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) for visual tokens, responsive rules, component behavior, and accessibility guidance. See [GITHUB_SETUP.md](GITHUB_SETUP.md) for the repository setup and [REPLIT_BUILD_BRIEF.md](REPLIT_BUILD_BRIEF.md) for a future hosted-workspace handoff.
+- [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) — visual tokens, responsive rules, component behavior, and accessibility guidance.
+- [GITHUB_SETUP.md](GITHUB_SETUP.md) — repository workflow and branch conventions.
+- [FREE_BUILD_WORKFLOW.md](FREE_BUILD_WORKFLOW.md) — free local development and GitHub Actions workflow.
+- [LINKEDIN_PROJECT_ENTRY.md](LINKEDIN_PROJECT_ENTRY.md) — draft project description and skills for LinkedIn.
 
 ## Getting started
 
-Requirements: Node.js 20.19+ or 22.12+ and npm. Use a supported Node release for Vite 8.
+Requirements: Node.js 20.19+ or 22.12+ and npm.
 
 ```bash
 npm install
@@ -55,6 +56,8 @@ npm run build
 npm run preview
 ```
 
+The current GitHub Actions verification workflow has successfully completed dependency installation, typechecking, tests, and the Vite production build.
+
 ## Project structure
 
 ```text
@@ -69,6 +72,7 @@ realitrack/
     ├── App.tsx
     ├── main.tsx
     ├── styles.css
+    ├── vite-env.d.ts
     ├── types.ts
     ├── data/
     │   └── demo.ts
@@ -89,7 +93,7 @@ realitrack/
 - **Physical progress:** average of each budget component’s actual-volume percentage. This is a simple dashboard indicator; it is not a weighted, agency-approved performance measure.
 - **Quarter and semester reports:** sums of the corresponding monthly records.
 
-The monthly financial record is maintained separately from physical volume. This avoids assuming that physical progress and financial absorption always move at the same rate.
+Monthly financial records are maintained separately from physical volume. This avoids assuming that physical progress and financial absorption always move at the same rate.
 
 ## Data and security boundaries
 
@@ -106,8 +110,8 @@ Before production use, implement:
 
 ## Portfolio and attribution note
 
-This release is a substantial rewrite of the supplied HTML/CSS/JavaScript prototype, with a new React/TypeScript frontend, domain model, calculation layer, responsive design, and project documentation. Before publishing it as a public portfolio project, get the original contributor’s permission to reuse the concept or inherited material, and acknowledge their contribution where appropriate. Do not present the simulated figures as operational or government data.
+This release is a substantial rewrite of the supplied HTML/CSS/JavaScript prototype, with a new React/TypeScript frontend, domain model, calculation layer, responsive design, and project documentation. Before publishing it as a public portfolio project, confirm permission to reuse the original project's concept or inherited material, and acknowledge previous contributors where appropriate. Do not present simulated figures as operational or government data.
 
 ## Role positioning
 
-This project demonstrates practical experience with React, TypeScript, data modeling, reusable UI components, responsive design, client-side persistence, financial calculations, CSV handling, JSON validation, and testable domain logic. It does not yet demonstrate production backend, database, or authentication implementation.
+This project demonstrates experience with React, TypeScript, data modeling, reusable UI components, responsive design, client-side persistence, financial calculations, CSV handling, JSON validation, and testable domain logic. It does not yet demonstrate a production backend, database, or authentication implementation.
