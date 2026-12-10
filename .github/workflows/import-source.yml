@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
     paths:
-      - "RealiTrack-source.zip"
+      - "upload-parts/*.b64"
 
 permissions:
   contents: write
@@ -24,16 +24,21 @@ jobs:
         with:
           node-version: 22
 
-      - name: Extract application source
+      - name: Reassemble and extract source archive
         shell: bash
         run: |
           set -euo pipefail
-          test -f RealiTrack-source.zip
+          test -s upload-parts/part0.b64
+          test -s upload-parts/part1.b64
+          test -s upload-parts/part2.b64
+          test -s upload-parts/part3.b64
+          cat upload-parts/part0.b64 upload-parts/part1.b64 upload-parts/part2.b64 upload-parts/part3.b64 | base64 --decode > "$RUNNER_TEMP/RealiTrack-source.zip"
+          unzip -tq "$RUNNER_TEMP/RealiTrack-source.zip"
           mkdir -p "$RUNNER_TEMP/realitrack-source"
-          unzip -q RealiTrack-source.zip -d "$RUNNER_TEMP/realitrack-source"
+          unzip -q "$RUNNER_TEMP/RealiTrack-source.zip" -d "$RUNNER_TEMP/realitrack-source"
           test -f "$RUNNER_TEMP/realitrack-source/RealiTrack-portfolio/package.json"
           cp -a "$RUNNER_TEMP/realitrack-source/RealiTrack-portfolio/." .
-          rm -f RealiTrack-source.zip
+          rm -rf upload-parts
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
