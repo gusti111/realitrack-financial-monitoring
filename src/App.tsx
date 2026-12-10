@@ -42,7 +42,8 @@ import { CATEGORY_OPTIONS, type Activity, type ActivityStatus, type BudgetItem, 
 import { freshDemoWorkspace } from './data/demo';
 import { formatCompactCurrency, formatCurrency, formatMonth, formatNumber, formatPercent, downloadFile } from './lib/format';
 import { activityMetrics, categoryMetrics, itemBudget, quarterTotals, workspaceCategoryMetrics, workspaceMetrics } from './lib/metrics';
-import { loadWorkspace, replaceWorkspace, saveWorkspace } from './lib/storage';
+import { buildCsv } from './lib/csv';
+import { isWorkspaceData, loadWorkspace, replaceWorkspace, saveWorkspace } from './lib/storage';
 
 const NAV_ITEMS: { key: ViewKey; label: string; icon: LucideIcon; group: string }[] = [
   { key: 'dashboard', label: 'Ringkasan', icon: LayoutDashboard, group: 'WORKSPACE' },
@@ -82,7 +83,11 @@ function App() {
   const [toast, setToast] = useState('');
   const importRef = useRef<HTMLInputElement>(null);
 
-  useEffect(() => saveWorkspace(data), [data]);
+  useEffect(() => {
+    if (!saveWorkspace(data)) {
+      setToast('Penyimpanan browser gagal. Ekspor cadangan JSON agar perubahan tidak hilang.');
+    }
+  }, [data]);
   useEffect(() => {
     document.documentElement.dataset.theme = darkMode ? 'dark' : 'light';
   }, [darkMode]);
@@ -187,14 +192,10 @@ function App() {
         activity.name,
         category.name,
         formatMonth(index),
-        String(amount),
+        amount,
       ]),
     ));
-    const cell = (value: string) => {
-      const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
-      return `"${safe.replaceAll('"', '""')}"`;
-    };
-    const csv = [fields, ...rows].map((row) => row.map((value) => cell(String(value))).join(',')).join('\r\n');
+    const csv = buildCsv(fields, rows);
     downloadFile(`realitrack-realisasi-${new Date().toISOString().slice(0, 10)}.csv`, `\uFEFF${csv}`, 'text/csv;charset=utf-8');
     notify('Data CSV berhasil diekspor.');
   };
@@ -202,11 +203,14 @@ function App() {
   const handleImport = async (file?: File) => {
     if (!file) return;
     try {
-      const parsed: unknown = JSON.parse(await file.text());
-      if (!parsed || typeof parsed !== 'object' || !Array.isArray((parsed as WorkspaceData).activities)) {
-        throw new Error('Format file tidak dikenali.');
+      if (file.size > 5 * 1024 * 1024) {
+        throw new Error('Ukuran file melebihi batas 5 MB.');
       }
-      replaceWorkspace(parsed as WorkspaceData);
+      const parsed: unknown = JSON.parse(await file.text());
+      if (!isWorkspaceData(parsed)) {
+        throw new Error('File tidak valid atau tidak sesuai dengan format RealiTrack.');
+      }
+      replaceWorkspace(parsed);
       const nextData = loadWorkspace();
       setData(nextData);
       setSelectedActivityId(nextData.activities[0]?.id ?? '');

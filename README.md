@@ -115,3 +115,10 @@ This release is a substantial rewrite of the supplied HTML/CSS/JavaScript protot
 ## Role positioning
 
 This project demonstrates experience with React, TypeScript, data modeling, reusable UI components, responsive design, client-side persistence, financial calculations, CSV handling, JSON validation, and testable domain logic. It does not yet demonstrate a production backend, database, or authentication implementation.
+
+
+## Automated quality checks
+
+Every push to a branch and every pull request targeting `main` runs the RealiTrack Quality Gate. The workflow checks TypeScript, executes the Vitest suite, runs an npm dependency audit for high-severity findings, and produces a Vite production build. A successful build is retained as a GitHub Actions artifact for seven days so it can be inspected without publishing the site.
+
+The current application remains a local-first demo. A successful CI run verifies the source build and covered unit tests; it does not replace manual browser testing or prove that the prototype is ready for real financial operations.

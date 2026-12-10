@@ -1,42 +1,54 @@
-name: RealiTrack CI
+name: RealiTrack Quality Gate
 
 on:
   push:
-    branches: [main]
-    paths:
-      - "package.json"
-      - "index.html"
-      - "src/**"
-      - "vite.config.ts"
-      - "tsconfig*.json"
+    branches:
+      - "**"
   pull_request:
-    branches: [main]
-    paths:
-      - "package.json"
-      - "index.html"
-      - "src/**"
-      - "vite.config.ts"
-      - "tsconfig*.json"
+    branches:
+      - main
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: realitrack-quality-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  verify:
-    name: Typecheck, tests, and production build
+  quality:
+    name: Typecheck, tests, dependency audit, and production build
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: Checkout source
         uses: actions/checkout@v4
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
+
       - name: Install dependencies
         run: npm install --no-audit --no-fund
+
+      - name: Audit dependencies
+        run: npm audit --audit-level=high
+
       - name: Typecheck
         run: npm run typecheck
-      - name: Run tests
+
+      - name: Run unit tests
         run: npm test
+
       - name: Build production bundle
         run: npm run build
+
+      - name: Upload production build for inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: realitrack-dist
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7

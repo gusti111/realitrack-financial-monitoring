@@ -4,9 +4,17 @@ import { freshDemoWorkspace } from '../data/demo';
 const STORAGE_KEY = 'realitrack.workspace.v1';
 const ACTIVITY_STATUSES: ActivityStatus[] = ['Berjalan', 'Selesai', 'Draf'];
 const CATEGORY_IDS = CATEGORY_OPTIONS.map(({ id }) => id);
+const MAX_ACTIVITIES = 500;
+const MAX_ITEMS_PER_ACTIVITY = 1_000;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isText(value: unknown, maxLength: number, allowEmpty = false): value is string {
+  return typeof value === 'string'
+    && value.length <= maxLength
+    && (allowEmpty || value.trim().length > 0);
 }
 
 function isNonNegativeNumber(value: unknown): value is number {
@@ -15,11 +23,13 @@ function isNonNegativeNumber(value: unknown): value is number {
 
 function isBudgetItem(value: unknown): value is BudgetItem {
   if (!isRecord(value)) return false;
-  return typeof value.id === 'string'
+  return isText(value.id, 100)
+    && isText(value.name, 300)
     && CATEGORY_IDS.includes(value.categoryId as CategoryId)
-    && typeof value.name === 'string'
-    && typeof value.unit === 'string'
-    && isNonNegativeNumber(value.plannedVolume)
+    && isText(value.unit, 40)
+    && typeof value.plannedVolume === 'number'
+    && Number.isFinite(value.plannedVolume)
+    && value.plannedVolume > 0
     && isNonNegativeNumber(value.unitPrice)
     && isNonNegativeNumber(value.actualVolume);
 }
@@ -36,26 +46,39 @@ function isMonthlyRealization(value: unknown): value is Activity['monthlyRealiza
 
 function isActivity(value: unknown): value is Activity {
   if (!isRecord(value)) return false;
-  return typeof value.id === 'string'
-    && typeof value.code === 'string'
-    && typeof value.name === 'string'
-    && typeof value.program === 'string'
-    && typeof value.fundingSource === 'string'
+  if (!Array.isArray(value.items) || value.items.length > MAX_ITEMS_PER_ACTIVITY) return false;
+  if (!value.items.every(isBudgetItem)) return false;
+
+  const items = value.items as BudgetItem[];
+  const itemIds = new Set(items.map((item) => item.id));
+  if (itemIds.size !== items.length) return false;
+
+  return isText(value.id, 100)
+    && isText(value.code, 100)
+    && isText(value.name, 300)
+    && isText(value.program, 300, true)
+    && isText(value.fundingSource, 80)
     && typeof value.fiscalYear === 'number'
     && Number.isInteger(value.fiscalYear)
-    && typeof value.unit === 'string'
-    && typeof value.location === 'string'
+    && value.fiscalYear >= 2000
+    && value.fiscalYear <= 2100
+    && isText(value.unit, 160)
+    && isText(value.location, 200, true)
     && ACTIVITY_STATUSES.includes(value.status as ActivityStatus)
-    && Array.isArray(value.items)
-    && value.items.every(isBudgetItem)
     && isMonthlyRealization(value.monthlyRealization)
-    && typeof value.updatedAt === 'string';
+    && isText(value.updatedAt, 64)
+    && Number.isFinite(Date.parse(value.updatedAt));
 }
 
 export function isWorkspaceData(value: unknown): value is WorkspaceData {
-  return isRecord(value)
-    && Array.isArray(value.activities)
-    && value.activities.every(isActivity);
+  if (!isRecord(value) || !Array.isArray(value.activities)) return false;
+  if (value.activities.length > MAX_ACTIVITIES || !value.activities.every(isActivity)) return false;
+
+  const activities = value.activities as Activity[];
+  const activityIds = new Set(activities.map((activity) => activity.id));
+  const activityCodes = new Set(activities.map((activity) => activity.code.trim().toLowerCase()));
+
+  return activityIds.size === activities.length && activityCodes.size === activities.length;
 }
 
 export function loadWorkspace(): WorkspaceData {
@@ -69,19 +92,27 @@ export function loadWorkspace(): WorkspaceData {
   }
 }
 
-export function saveWorkspace(data: WorkspaceData): void {
+export function saveWorkspace(data: WorkspaceData): boolean {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    return true;
   } catch (error) {
     console.error('Workspace could not be saved to local storage.', error);
+    return false;
   }
 }
 
 export function replaceWorkspace(data: WorkspaceData): void {
   if (!isWorkspaceData(data)) throw new Error('File data tidak sesuai dengan format RealiTrack.');
-  saveWorkspace(data);
+  if (!saveWorkspace(data)) {
+    throw new Error('Browser tidak dapat menyimpan data. Periksa ruang penyimpanan atau izin browser.');
+  }
 }
 
 export function clearWorkspace(): void {
-  localStorage.removeItem(STORAGE_KEY);
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch (error) {
+    console.error('Workspace could not be cleared from local storage.', error);
+  }
 }

@@ -20,8 +20,17 @@ export interface CategoryMetrics {
   monthly: number[];
 }
 
+function nonNegativeFinite(value: number): number {
+  return Number.isFinite(value) ? Math.max(0, value) : 0;
+}
+
+function physicalProgress(item: Activity['items'][number]): number {
+  if (!Number.isFinite(item.plannedVolume) || item.plannedVolume <= 0) return 0;
+  return (nonNegativeFinite(item.actualVolume) / item.plannedVolume) * 100;
+}
+
 export function itemBudget(item: Activity['items'][number]): number {
-  return Math.max(0, item.plannedVolume) * Math.max(0, item.unitPrice);
+  return nonNegativeFinite(item.plannedVolume) * nonNegativeFinite(item.unitPrice);
 }
 
 export function categoryMetrics(activity: Activity): CategoryMetrics[] {
@@ -29,8 +38,10 @@ export function categoryMetrics(activity: Activity): CategoryMetrics[] {
     const budget = activity.items
       .filter((item) => item.categoryId === category.id)
       .reduce((total, item) => total + itemBudget(item), 0);
-    const monthly = activity.monthlyRealization[category.id] ?? Array(12).fill(0);
-    const realized = monthly.reduce((total, amount) => total + Math.max(0, amount), 0);
+    const monthly = Array.from({ length: 12 }, (_, month) =>
+      nonNegativeFinite(activity.monthlyRealization[category.id]?.[month] ?? 0),
+    );
+    const realized = monthly.reduce((total, amount) => total + amount, 0);
     return {
       categoryId: category.id,
       name: category.name,
@@ -48,7 +59,7 @@ export function activityMetrics(activity: Activity): ActivityMetrics {
   const categories = categoryMetrics(activity);
   const realized = categories.reduce((total, category) => total + category.realized, 0);
   const physicalRate = activity.items.length > 0
-    ? activity.items.reduce((total, item) => total + (item.plannedVolume > 0 ? (item.actualVolume / item.plannedVolume) * 100 : 0), 0) / activity.items.length
+    ? activity.items.reduce((total, item) => total + physicalProgress(item), 0) / activity.items.length
     : 0;
   const monthly = Array.from({ length: 12 }, (_, month) =>
     categories.reduce((total, category) => total + (category.monthly[month] ?? 0), 0),
@@ -70,7 +81,7 @@ export function workspaceMetrics(data: WorkspaceData): ActivityMetrics {
   const realized = metrics.reduce((total, item) => total + item.realized, 0);
   const allItems = data.activities.flatMap((activity) => activity.items);
   const physicalRate = allItems.length > 0
-    ? allItems.reduce((total, item) => total + (item.plannedVolume > 0 ? (item.actualVolume / item.plannedVolume) * 100 : 0), 0) / allItems.length
+    ? allItems.reduce((total, item) => total + physicalProgress(item), 0) / allItems.length
     : 0;
   const monthly = Array.from({ length: 12 }, (_, month) =>
     metrics.reduce((total, item) => total + (item.monthly[month] ?? 0), 0),
@@ -96,7 +107,10 @@ export function workspaceCategoryMetrics(data: WorkspaceData): CategoryMetrics[]
       0,
     );
     const monthly = Array.from({ length: 12 }, (_, month) =>
-      activities.reduce((total, activity) => total + (activity.monthlyRealization[category.id]?.[month] ?? 0), 0),
+      activities.reduce(
+        (total, activity) => total + nonNegativeFinite(activity.monthlyRealization[category.id]?.[month] ?? 0),
+        0,
+      ),
     );
     const realized = monthly.reduce((total, amount) => total + amount, 0);
     return {
@@ -113,6 +127,7 @@ export function workspaceCategoryMetrics(data: WorkspaceData): CategoryMetrics[]
 
 export function quarterTotals(monthly: number[]): number[] {
   return [0, 1, 2, 3].map((quarter) =>
-    monthly.slice(quarter * 3, quarter * 3 + 3).reduce((total, amount) => total + amount, 0),
+    monthly.slice(quarter * 3, quarter * 3 + 3)
+      .reduce((total, amount) => total + nonNegativeFinite(amount), 0),
   );
 }
