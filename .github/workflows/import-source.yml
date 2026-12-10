@@ -24,19 +24,17 @@ jobs:
         with:
           node-version: 22
 
-      - name: Reassemble and extract source archive
+      - name: Extract application source
         shell: bash
         run: |
           set -euo pipefail
-          for part in 0 1 2 3; do
-            test -s "upload-parts/part${part}.b64"
-          done
-          cat upload-parts/part0.b64 upload-parts/part1.b64 upload-parts/part2.b64 upload-parts/part3.b64 | base64 --decode > "$RUNNER_TEMP/RealiTrack-source.tar.xz"
-          tar -tJf "$RUNNER_TEMP/RealiTrack-source.tar.xz" >/dev/null
+          test -s upload-parts/source.tar.gz.b64
+          base64 --decode upload-parts/source.tar.gz.b64 > "$RUNNER_TEMP/RealiTrack-source.tar.gz"
+          tar -tzf "$RUNNER_TEMP/RealiTrack-source.tar.gz" >/dev/null
           mkdir -p "$RUNNER_TEMP/realitrack-source"
-          tar -xJf "$RUNNER_TEMP/RealiTrack-source.tar.xz" -C "$RUNNER_TEMP/realitrack-source"
-          test -f "$RUNNER_TEMP/realitrack-source/RealiTrack-portfolio/package.json"
-          cp -a "$RUNNER_TEMP/realitrack-source/RealiTrack-portfolio/." .
+          tar -xzf "$RUNNER_TEMP/RealiTrack-source.tar.gz" -C "$RUNNER_TEMP/realitrack-source"
+          test -f "$RUNNER_TEMP/realitrack-source/package.json"
+          cp -a "$RUNNER_TEMP/realitrack-source/." .
           rm -rf upload-parts
 
           git config user.name "github-actions[bot]"
