@@ -20,6 +20,7 @@ import {
   FileSpreadsheet,
   FolderKanban,
   LayoutDashboard,
+  LogOut,
   Menu,
   Moon,
   MoreHorizontal,
@@ -45,6 +46,8 @@ import { activityMetrics, categoryMetrics, itemBudget, quarterTotals, workspaceC
 import { buildCsv } from './lib/csv';
 import { isWorkspaceData, loadWorkspace, replaceWorkspace, saveWorkspace } from './lib/storage';
 import { parseNonNegativeNumberInput, validateActivityInput, validateBudgetItemInput } from './lib/validation';
+import { cloudEnabled, loadCloudWorkspace, saveCloudWorkspace, supabase } from './lib/supabase';
+import { AuthScreen } from './components/AuthScreen';
 
 const NAV_ITEMS: { key: ViewKey; label: string; icon: LucideIcon; group: string }[] = [
   { key: 'dashboard', label: 'Ringkasan', icon: LayoutDashboard, group: 'WORKSPACE' },
@@ -75,6 +78,14 @@ const defaultMonthly = (): Record<CategoryId, number[]> => Object.fromEntries(
 
 function App() {
   const [data, setData] = useState<WorkspaceData>(() => loadWorkspace());
+  const [session, setSession] = useState<import('@supabase/supabase-js').Session | null>(null);
+  const [authChecked, setAuthChecked] = useState(!cloudEnabled);
+  const [cloudReady, setCloudReady] = useState(!cloudEnabled);
+  const [cloudOwnerId, setCloudOwnerId] = useState<string | null>(null);
+  const [cloudReloadKey, setCloudReloadKey] = useState(0);
+  const [cloudError, setCloudError] = useState('');
+  const [syncStatus, setSyncStatus] = useState<'local' | 'loading' | 'saving' | 'saved' | 'error'>('local');
+  const cloudSaveQueueRef = useRef<Promise<void>>(Promise.resolve());
   const [view, setView] = useState<ViewKey>('dashboard');
   const [selectedActivityId, setSelectedActivityId] = useState<string>(() => data.activities[0]?.id ?? '');
   const [dashboardYear, setDashboardYear] = useState<number>(() => data.activities[0]?.fiscalYear ?? new Date().getFullYear());
@@ -93,10 +104,82 @@ function App() {
   const importRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    if (!cloudEnabled || !supabase) return;
+    let active = true;
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      setSession(nextSession);
+      setAuthChecked(true);
+    });
+    void supabase.auth.getSession().then(({ data: authData, error }) => {
+      if (!active) return;
+      if (error) setCloudError(error.message);
+      setSession(authData.session);
+      setAuthChecked(true);
+    });
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!cloudEnabled) return;
+    const userId = session?.user.id;
+    if (!authChecked || !userId) {
+      setCloudReady(false);
+      setCloudOwnerId(null);
+      return;
+    }
+    let active = true;
+    setCloudReady(false);
+    setSyncStatus('loading');
+    setCloudError('');
+    void loadCloudWorkspace(userId).then((nextData) => {
+      if (!active) return;
+      setData(nextData);
+      setSelectedActivityId(nextData.activities[0]?.id ?? '');
+      setDashboardYear(nextData.activities[0]?.fiscalYear ?? new Date().getFullYear());
+      setCloudOwnerId(userId);
+      setCloudReady(true);
+      setSyncStatus('saved');
+    }).catch((error: unknown) => {
+      if (!active) return;
+      setCloudError(error instanceof Error ? error.message : 'Data cloud tidak dapat dimuat.');
+      setSyncStatus('error');
+    });
+    return () => { active = false; };
+  }, [authChecked, session?.user.id, cloudReloadKey]);
+
+  useEffect(() => {
+    if (cloudEnabled) {
+      const userId = session?.user.id;
+      if (!userId || !cloudReady || cloudOwnerId !== userId) return;
+      let active = true;
+      const timer = window.setTimeout(() => {
+        setSyncStatus('saving');
+        const request = cloudSaveQueueRef.current
+          .catch(() => undefined)
+          .then(() => saveCloudWorkspace(userId, data));
+        cloudSaveQueueRef.current = request;
+        void request.then(() => {
+          if (!active) return;
+          setSyncStatus('saved');
+          setCloudError('');
+        }).catch((error: unknown) => {
+          if (!active) return;
+          setSyncStatus('error');
+          setCloudError(error instanceof Error ? error.message : 'Perubahan belum berhasil disinkronkan.');
+        });
+      }, 700);
+      return () => {
+        active = false;
+        window.clearTimeout(timer);
+      };
+    }
     if (!saveWorkspace(data)) {
       setToast('Penyimpanan browser gagal. Ekspor cadangan JSON agar perubahan tidak hilang.');
     }
-  }, [data]);
+  }, [data, session?.user.id, cloudReady, cloudOwnerId]);
   useEffect(() => {
     document.documentElement.dataset.theme = darkMode ? 'dark' : 'light';
     try {
@@ -270,6 +353,12 @@ function App() {
     notify('Data CSV berhasil diekspor.');
   };
 
+  const handleSignOut = async () => {
+    if (!supabase) return;
+    const { error } = await supabase.auth.signOut();
+    if (error) notify(`Tidak dapat keluar: ${error.message}`);
+  };
+
   const handleImport = async (file?: File) => {
     if (!file) return;
     try {
@@ -280,8 +369,8 @@ function App() {
       if (!isWorkspaceData(parsed)) {
         throw new Error('File tidak valid atau tidak sesuai dengan format RealiTrack.');
       }
-      replaceWorkspace(parsed);
-      const nextData = loadWorkspace();
+      if (!cloudEnabled) replaceWorkspace(parsed);
+      const nextData = parsed;
       setData(nextData);
       setSelectedActivityId(nextData.activities[0]?.id ?? '');
       setDashboardYear(nextData.activities[0]?.fiscalYear ?? new Date().getFullYear());
@@ -304,6 +393,17 @@ function App() {
 
   const page = pageTitles[view];
 
+  if (cloudEnabled && !authChecked) return <CloudLoadingScreen message="Memeriksa sesi akun..." />;
+  if (cloudEnabled && authChecked && !session) return <AuthScreen />;
+  if (cloudEnabled && session && (!cloudReady || cloudOwnerId !== session.user.id)) {
+    return <CloudLoadingScreen
+      message={cloudError || 'Mengambil data workspace dari database...'}
+      isError={Boolean(cloudError)}
+      onRetry={() => setCloudReloadKey((value) => value + 1)}
+      onSignOut={handleSignOut}
+    />;
+  }
+
   return (
     <div className="app-shell">
       {sidebarOpen && <button className="sidebar-scrim" aria-label="Tutup menu" onClick={() => setSidebarOpen(false)} />}
@@ -315,8 +415,8 @@ function App() {
         </div>
 
         <div className="workspace-switcher">
-          <div className="workspace-avatar">DK</div>
-          <div className="workspace-meta"><strong>Demo Workspace</strong><span>Unit kerja · {data.activities[0]?.fiscalYear ?? new Date().getFullYear()}</span></div>
+          <div className="workspace-avatar">{cloudEnabled ? 'CL' : 'DK'}</div>
+          <div className="workspace-meta"><strong>{cloudEnabled ? 'Workspace pribadi' : 'Demo Workspace'}</strong><span>{cloudEnabled ? 'Akun tersinkronisasi' : `Unit kerja · ${data.activities[0]?.fiscalYear ?? new Date().getFullYear()}`}</span></div>
           <ChevronDown size={15} className="muted-icon" />
         </div>
 
@@ -344,7 +444,8 @@ function App() {
           </div>
           <div className="profile-row">
             <div className="profile-avatar">GF</div>
-            <div className="profile-text"><strong>Demo Operator</strong><span>Workspace lokal</span></div>
+            <div className="profile-text"><strong>{cloudEnabled ? (session?.user.email ?? 'Pengguna') : 'Demo Operator'}</strong><span>{cloudEnabled ? 'Akun cloud' : 'Workspace lokal'}</span></div>
+            {cloudEnabled && <button className="icon-button" aria-label="Keluar dari akun" title="Keluar" onClick={() => void handleSignOut()}><LogOut size={16} /></button>}
             <button className="icon-button" aria-label="Pengaturan tampilan" onClick={() => setDarkMode((current) => !current)}>{darkMode ? <Sun size={17} /> : <Moon size={17} />}</button>
           </div>
         </div>
@@ -366,7 +467,7 @@ function App() {
                 <ChevronDown size={14} />
               </label>
             )}
-            <span className="environment-chip"><span /> SIMULASI</span>
+            <span className={`environment-chip ${cloudEnabled ? 'cloud-environment-chip' : ''}`}><span /> {cloudEnabled ? (syncStatus === 'saving' ? 'MENYIMPAN' : syncStatus === 'error' ? 'SINKRON GAGAL' : syncStatus === 'loading' ? 'MEMUAT CLOUD' : 'CLOUD SYNC') : 'MODE LOKAL'}</span>
             <button className="icon-button notification-button" aria-label="Notifikasi" onClick={() => notify('Belum ada notifikasi baru.')}><Bell size={18} /><i /></button>
             <div className="topbar-avatar">GF</div>
           </div>
@@ -426,12 +527,14 @@ function App() {
               onExportCsv={handleExportCsv}
               onImport={() => importRef.current?.click()}
               onReset={handleResetDemo}
+              storageMode={cloudEnabled ? 'Supabase Cloud' : 'Penyimpanan lokal'}
+              syncStatus={syncStatus}
             />
           )}
           {data.activities.length === 0 && view !== 'settings' && (
             <EmptyState onCreate={() => openModal({ type: 'activity' })} />
           )}
-          <footer className="page-footer"><span>RealiTrack <b>v1.1.0</b></span><span>Local demo workspace · Data tersimpan di browser ini</span></footer>
+          <footer className="page-footer"><span>RealiTrack <b>v1.2.0</b></span><span>{cloudEnabled ? `Cloud workspace · ${syncStatus === 'saved' ? 'Perubahan tersimpan' : syncStatus === 'saving' ? 'Menyimpan perubahan' : syncStatus === 'error' ? 'Perlu pemeriksaan sinkronisasi' : 'Memuat data'}` : 'Local demo workspace · Data tersimpan di browser ini'}</span></footer>
         </div>
       </main>
 
@@ -447,9 +550,20 @@ function App() {
       )}
       {modal?.type === 'item' && selectedActivity && <BudgetItemModal item={modal.item} restoreFocus={modalOpenerRef.current} onClose={() => setModal(null)} onSave={(values) => handleSaveItem(values, modal.item?.id)} />}
       {modal?.type === 'physical' && <PhysicalModal item={modal.item} restoreFocus={modalOpenerRef.current} onClose={() => setModal(null)} onSave={(value) => handleSavePhysical(modal.item.id, value)} />}
+      {cloudError && cloudReady && <div className="cloud-error-banner" role="alert"><span>{cloudError}</span><button onClick={() => setCloudReloadKey((value) => value + 1)}>Coba muat ulang</button></div>}
       {toast && <div className="toast-message" role="status" aria-live="polite" aria-atomic="true"><span><Check size={15} /></span>{toast}</div>}
     </div>
   );
+}
+
+function CloudLoadingScreen({ message, isError = false, onRetry, onSignOut }: { message: string; isError?: boolean; onRetry?: () => void; onSignOut?: () => void | Promise<void> }) {
+  return <main className="cloud-loading-screen"><section className="auth-card cloud-loading-card">
+    <div className="auth-brand-mark">R</div>
+    <p className="auth-eyebrow">REALITRACK WORKSPACE</p>
+    <h1>{isError ? 'Data belum dapat dimuat' : 'Menghubungkan workspace'}</h1>
+    <p className="auth-description">{message}</p>
+    {isError && <div className="auth-actions"><button className="auth-submit" onClick={onRetry}>Coba lagi</button>{onSignOut && <button className="auth-secondary" onClick={() => void onSignOut()}>Keluar akun</button>}</div>}
+  </section></main>;
 }
 
 function Dashboard({
@@ -621,7 +735,7 @@ function MonthlyView({ activity, onChange }: { activity: Activity; onChange: (ca
   const grandTotal = monthTotals.reduce((total, amount) => total + amount, 0);
   return <>
     <section className="detail-banner detail-banner-compact"><div><span className="detail-code">{activity.code}</span><h2>{activity.name}</h2><p>Periode pencatatan tahun {activity.fiscalYear}</p></div><span className="subtle-chip"><CalendarDays size={14} /> 12 periode</span></section>
-    <section className="panel page-panel"><div className="panel-heading"><div><h3>Realisasi keuangan per bulan</h3><p>Masukkan nilai realisasi untuk setiap kategori. Nilai tersimpan otomatis pada browser.</p></div><span className="subtle-chip">Total {formatCompactCurrency(grandTotal)}</span></div>
+    <section className="panel page-panel"><div className="panel-heading"><div><h3>Realisasi keuangan per bulan</h3><p>Masukkan nilai realisasi untuk setiap kategori. Perubahan disimpan otomatis setelah input selesai.</p></div><span className="subtle-chip">Total {formatCompactCurrency(grandTotal)}</span></div>
       <div className="table-scroll monthly-table-scroll"><table className="data-table monthly-table"><thead><tr><th>Kategori belanja</th>{Array.from({ length: 12 }, (_, index) => <th key={index}>{formatMonth(index, true)}</th>)}<th>Total</th></tr></thead><tbody>
         {categories.map((category) => <tr key={category.categoryId}><td><div className="table-primary">{category.name}</div></td>{category.monthly.map((amount, index) => <td key={index}><input className="month-input" type="number" min="0" max={Number.MAX_SAFE_INTEGER} step="1000" value={amount || ''} aria-label={`${category.name}, ${formatMonth(index)}`} placeholder="0" onChange={(event) => onChange(category.categoryId, index, event.target.value)} /></td>)}<td className="strong-cell">{formatCompactCurrency(category.realized)}</td></tr>)}
         <tr className="table-total-row"><td>TOTAL PER BULAN</td>{monthTotals.map((amount, index) => <td key={index}>{formatCompactCurrency(amount)}</td>)}<td>{formatCompactCurrency(grandTotal)}</td></tr>
@@ -655,13 +769,14 @@ function ReportsView({ activity }: { activity: Activity }) {
   </>;
 }
 
-function SettingsView({ activityCount, itemCount, darkMode, onTheme, onExportJson, onExportCsv, onImport, onReset }: { activityCount: number; itemCount: number; darkMode: boolean; onTheme: () => void; onExportJson: () => void; onExportCsv: () => void; onImport: () => void; onReset: () => void }) {
+function SettingsView({ activityCount, itemCount, darkMode, onTheme, onExportJson, onExportCsv, onImport, onReset, storageMode, syncStatus }: { activityCount: number; itemCount: number; darkMode: boolean; onTheme: () => void; onExportJson: () => void; onExportCsv: () => void; onImport: () => void; onReset: () => void; storageMode: string; syncStatus: 'local' | 'loading' | 'saving' | 'saved' | 'error' }) {
   return <div className="settings-layout">
     <section className="panel settings-panel"><div className="settings-section-head"><div><h3>Preferensi tampilan</h3><p>Sesuaikan tampilan workspace.</p></div><div className="settings-icon"><Sun size={18} /></div></div>
       <div className="settings-row"><div><strong>Tema aplikasi</strong><span>Pilih tampilan terang atau gelap.</span></div><button className="button-secondary" onClick={onTheme}>{darkMode ? <Sun size={15} /> : <Moon size={15} />}{darkMode ? 'Mode terang' : 'Mode gelap'}</button></div>
     </section>
-    <section className="panel settings-panel"><div className="settings-section-head"><div><h3>Data workspace</h3><p>Data disimpan pada penyimpanan lokal browser ini.</p></div><div className="settings-icon"><Database size={18} /></div></div>
-      <div className="storage-stats"><div><span>Kegiatan</span><strong>{activityCount}</strong></div><div><span>Komponen belanja</span><strong>{itemCount}</strong></div><div><span>Mode penyimpanan</span><strong>Local</strong></div></div>
+    <section className="panel settings-panel"><div className="settings-section-head"><div><h3>Data workspace</h3><p>{storageMode === 'Supabase Cloud' ? 'Data tersimpan pada database cloud khusus akun ini.' : 'Data tersimpan pada penyimpanan browser ini.'}</p></div><div className="settings-icon"><Database size={18} /></div></div>
+      <div className="storage-stats"><div><span>Kegiatan</span><strong>{activityCount}</strong></div><div><span>Komponen belanja</span><strong>{itemCount}</strong></div><div><span>Mode penyimpanan</span><strong>{storageMode === 'Supabase Cloud' ? 'Cloud' : 'Local'}</strong></div></div>
+      {storageMode === 'Supabase Cloud' && <div className="settings-row"><div><strong>Status sinkronisasi</strong><span>{syncStatus === 'saved' ? 'Data terakhir berhasil disimpan.' : syncStatus === 'saving' ? 'Perubahan sedang disimpan.' : syncStatus === 'error' ? 'Periksa koneksi dan konfigurasi database.' : 'Menghubungkan ke database.'}</span></div><span className={`sync-status sync-${syncStatus}`}>{syncStatus.toUpperCase()}</span></div>}
       <div className="settings-row"><div><strong>Ekspor seluruh data</strong><span>Unduh cadangan workspace dalam format JSON.</span></div><button className="button-secondary" onClick={onExportJson}><CloudDownload size={15} /> Cadangkan data</button></div>
       <div className="settings-row"><div><strong>Ekspor realisasi CSV</strong><span>Unduh data bulanan agar dapat dibuka di spreadsheet.</span></div><button className="button-secondary" onClick={onExportCsv}><FileSpreadsheet size={15} /> Ekspor CSV</button></div>
       <div className="settings-row"><div><strong>Impor cadangan</strong><span>Pulihkan data dari file JSON RealiTrack.</span></div><button className="button-secondary" onClick={onImport}><Upload size={15} /> Impor JSON</button></div>
@@ -669,7 +784,7 @@ function SettingsView({ activityCount, itemCount, darkMode, onTheme, onExportJso
     <section className="panel settings-panel"><div className="settings-section-head"><div><h3>Data simulasi</h3><p>Kembalikan contoh kegiatan awal untuk kebutuhan demonstrasi.</p></div><div className="settings-icon"><ShieldCheck size={18} /></div></div>
       <div className="settings-row"><div><strong>Reset workspace demo</strong><span>Perubahan lokal akan diganti dengan data simulasi awal.</span></div><button className="button-danger" onClick={onReset}><Trash2 size={15} /> Reset data demo</button></div>
     </section>
-    <div className="notice-card"><ShieldCheck size={18} /><div><strong>Catatan penggunaan dan keamanan</strong><p>Versi ini berjalan dalam mode demo lokal. Data hanya tersimpan di browser perangkat yang digunakan. Autentikasi server, hak akses pengguna, database terpusat, serta audit log belum diimplementasikan. Jangan masukkan data keuangan atau data pribadi yang bersifat rahasia.</p></div></div>
+    <div className="notice-card"><ShieldCheck size={18} /><div><strong>Catatan penggunaan dan keamanan</strong><p>{storageMode === 'Supabase Cloud' ? 'Workspace cloud dipisahkan berdasarkan akun pengguna dan dibatasi dengan Row Level Security (RLS). Hak akses berbasis peran untuk tim, persetujuan berjenjang, dan audit trail tindakan keuangan belum diterapkan. Gunakan data simulasi sampai proses keamanan dan kebutuhan organisasi divalidasi.' : 'Versi ini berjalan dalam mode demo lokal. Data hanya tersimpan di browser perangkat yang digunakan. Autentikasi, database terpusat, hak akses pengguna, serta audit trail belum aktif. Jangan masukkan data keuangan atau data pribadi yang bersifat rahasia.'}</p></div></div>
   </div>;
 }
 
