@@ -78,8 +78,6 @@ export async function saveCloudWorkspace(
       .insert({
         user_id: userId,
         data: workspace,
-        updated_at: new Date().toISOString(),
-        revision: 1,
       })
       .select('revision')
       .single();
@@ -111,8 +109,6 @@ export async function saveCloudWorkspace(
     .from('workspaces')
     .update({
       data: workspace,
-      updated_at: new Date().toISOString(),
-      revision: nextRevision,
     })
     .eq('user_id', userId)
     .eq('revision', expectedRevision)
