@@ -798,8 +798,21 @@ function ReportsView({ activity }: { activity: Activity }) {
   const semesters = [allMonthly.slice(0, 6).reduce((sum, amount) => sum + amount, 0), allMonthly.slice(6).reduce((sum, amount) => sum + amount, 0)];
   const budget = categories.reduce((sum, category) => sum + category.budget, 0);
   const realized = allMonthly.reduce((sum, amount) => sum + amount, 0);
+  const overBudget = realized > budget;
   return <>
-    <section className="detail-banner detail-banner-compact"><div><span className="detail-code">LAPORAN TAHUNAN · {activity.fiscalYear}</span><h2>{activity.name}</h2><p>Rekapitulasi berdasarkan database realisasi bulanan.</p></div><div className="report-total"><span>Serapan anggaran</span><strong>{formatPercent(budget > 0 ? (realized / budget) * 100 : 0)}</strong></div></section>
+    <section className="detail-banner detail-banner-compact">
+      <div><span className="detail-code">LAPORAN TAHUNAN · {activity.fiscalYear}</span><h2>{activity.name}</h2><p>Rekapitulasi berdasarkan database realisasi bulanan.</p></div>
+      <div className="report-heading-actions">
+        <div className="report-total">
+          <span>Serapan anggaran</span>
+          <strong className={overBudget ? 'negative-cell' : ''}>{formatPercent(budget > 0 ? (realized / budget) * 100 : 0)}</strong>
+          {overBudget && <span className="report-overrun-note" role="status">Melebihi pagu sebesar {formatCurrency(realized - budget)}.</span>}
+        </div>
+        <button className="button-secondary report-print-button" type="button" onClick={() => window.print()}>
+          <FileSpreadsheet size={15} /> Cetak / simpan PDF
+        </button>
+      </div>
+    </section>
     <section className="metric-grid metric-grid-three"><MetricCard label="Pagu satu tahun" value={formatCompactCurrency(budget)} note="Akumulasi pagu komponen" icon={Wallet} tone="blue" /><MetricCard label="Realisasi sampai saat ini" value={formatCompactCurrency(realized)} note="Akumulasi 12 bulan" icon={CircleDollarSign} tone="green" /><MetricCard label="Sisa anggaran" value={formatCompactCurrency(budget - realized)} note="Belum terealisasi" icon={ArrowDownRight} tone="amber" /></section>
     <section className="panel page-panel"><div className="panel-heading"><div><h3>Rekapitulasi triwulan dan semester</h3><p>Nilai dihitung otomatis dari database bulanan.</p></div><span className="subtle-chip">Tahun {activity.fiscalYear}</span></div>
       <div className="table-scroll" role="region" aria-label="Tabel data, dapat digulir secara horizontal" tabIndex={0}><table className="data-table reports-table"><thead><tr><th>Periode</th><th>Rincian bulan</th><th>Realisasi</th><th>Proporsi tahunan</th></tr></thead><tbody>
