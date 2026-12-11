@@ -206,7 +206,7 @@ The current dashboard uses straightforward monitoring calculations:
 | Physical progress | Average of each component's actual-volume percentage |
 | Quarterly / semester totals | Sum of the monthly records in the selected period |
 
-Financial realization and physical progress are recorded separately. The physical progress indicator is a simple average, not a weighted or institutionally approved performance measure. Rupiah inputs are stored as whole integers; physical volume may be fractional. Formula definitions and report formats must be reviewed with the intended organization before any operational adoption.
+Financial realization and physical progress are recorded separately. The physical progress indicator is a simple average, not a weighted or institutionally approved performance measure. New monetary inputs require whole-rupiah values. Legacy fractional values are preserved and displayed without silent rounding; physical volume may be fractional. Formula definitions and report formats must be reviewed with the intended organization before any operational adoption.
 
 ## Security and current limitations
 
@@ -252,7 +252,7 @@ realitrack-financial-monitoring/
 │   │   ├── 20261211025825_limit_workspace_payload_size.sql
 │   │   ├── 20261211031637_require_activities_array.sql
 │   │   ├── 20261211032057_add_workspace_revision.sql
-│   │   └── 20261211040000_manage_workspace_revision_server_side.sql
+│   │   └── 20261211041354_manage_workspace_revision_server_side.sql
 │   ├── config.toml
 │   └── schema.sql
 ├── src/
