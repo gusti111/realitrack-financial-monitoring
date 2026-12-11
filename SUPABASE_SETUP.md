@@ -25,6 +25,7 @@ The hosted project already contains `public.workspaces` with the following struc
 | `user_id` | `uuid` | Primary key referencing `auth.users.id`. |
 | `data` | `jsonb` | Workspace object containing the user's activities. |
 | `updated_at` | `timestamptz` | Last workspace update timestamp. |
+| `revision` | `integer` | Workspace version used to detect stale concurrent updates. |
 
 RLS is enabled with three ownership policies:
 
@@ -138,7 +139,7 @@ npm run test:e2e
 - Cloud workspace data is isolated per account; shared team access is not implemented.
 - Institutional roles, invitations, approval workflows, and action-level audit trails are not implemented.
 - Workspace updates are saved as a validated snapshot after a short debounce.
-- Simultaneous edits from multiple tabs or devices use last-write-wins behavior; there is no conflict-resolution workflow yet.
+- Cloud saves use an optimistic revision check. When another tab or device saves a newer revision first, the stale update is rejected instead of silently replacing it. RealiTrack does not automatically merge the two copies: export the local workspace as JSON before loading the latest cloud data, then reconcile any remaining changes manually.
 - The project has not completed a formal security, operational, or institutional acceptance review.
 - Annual reports can be printed or saved as PDF through the browser print dialog; the PDF layout is generated client-side.
 - Hosted email recovery, signup verification, and cross-account isolation still require a real-user end-to-end test. Automated browser tests use demo mode and cannot verify hosted email delivery.
