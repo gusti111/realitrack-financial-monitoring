@@ -524,8 +524,8 @@ function App() {
       {sidebarOpen && <button className="sidebar-scrim" aria-label="Tutup menu" onClick={() => setSidebarOpen(false)} />}
       <aside className={`sidebar ${sidebarOpen ? 'sidebar-open' : ''}`}>
         <div className="brand-lockup">
-          <div className="brand-mark"><span>R</span><i /></div>
-          <div className="brand-copy"><strong>RealiTrack</strong><span>FINANCIAL WORKSPACE</span></div>
+          <img className="brand-mark" src={`${import.meta.env.BASE_URL}realitrack-mark.svg`} alt="" width="40" height="40" />
+          <div className="brand-copy"><strong>Reali<em>Track</em></strong><span>FINANCIAL WORKSPACE</span></div>
           <button className="icon-button sidebar-close" aria-label="Tutup menu" onClick={() => setSidebarOpen(false)}><X size={18} /></button>
         </div>
 
@@ -680,7 +680,7 @@ function App() {
 
 function CloudLoadingScreen({ message, isError = false, onRetry, onSignOut }: { message: string; isError?: boolean; onRetry?: () => void; onSignOut?: () => void | Promise<void> }) {
   return <main className="cloud-loading-screen"><section className="auth-card cloud-loading-card">
-    <div className="auth-brand-mark">R</div>
+    <img className="auth-brand-mark" src={`${import.meta.env.BASE_URL}realitrack-mark.svg`} alt="" width="52" height="52" />
     <p className="auth-eyebrow">REALITRACK WORKSPACE</p>
     <h1>{isError ? 'Data belum dapat dimuat' : 'Menghubungkan workspace'}</h1>
     <p className="auth-description">{message}</p>
