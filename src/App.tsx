@@ -1014,7 +1014,7 @@ function RealizationView({ activity, categories, onEdit }: { activity: Activity;
     <section className="detail-banner"><div><span className="detail-code">{activity.code} · {activity.fiscalYear}</span><h2>{activity.name}</h2><p>{activity.program} <span>•</span> {activity.unit}</p></div><StatusBadge status={activity.status} /></section>
     <section className="metric-grid metric-grid-three"><MetricCard label="Volume direncanakan" value={formatNumber(activity.items.reduce((sum, item) => sum + item.plannedVolume, 0))} note={`${metrics.itemCount} komponen belanja`} icon={PackageCheck} tone="blue" /><MetricCard label="Volume terealisasi" value={formatNumber(activity.items.reduce((sum, item) => sum + itemActualVolume(activity, item), 0))} note="Akumulasi volume dari transaksi pembelian" icon={Check} tone="green" /><MetricCard label="Progres fisik" value={formatPercent(metrics.physicalRate)} note="Rata-rata progres setiap komponen" icon={TrendingUp} tone="violet" /></section>
     <section className="panel page-panel"><div className="panel-heading"><div><h3>Progres per komponen</h3><p>Volume aktual dan nilai realisasi otomatis mengikuti transaksi pembelian yang ditautkan.</p></div><span className="subtle-chip">{activity.items.length} item</span></div>
-      <div className="table-scroll" role="region" aria-label="Tabel progres per komponen" tabIndex={0}><table className="data-table"><thead><tr><th>Komponen / kategori</th><th>Volume rencana</th><th>Volume aktual</th><th>Satuan</th><th>Pagu</th><th>Realisasi</th><th>Progres fisik</th><th>Catatan</th></tr></thead><tbody>
+      <div className="table-scroll" role="region" aria-label="Tabel progres per komponen" tabIndex={0}><table className="data-table"><thead><tr><th>Komponen / kategori</th><th>Volume rencana</th><th>Volume aktual</th><th>Satuan</th><th>Pagu</th><th>Realisasi</th><th>Progres fisik</th><th>Aksi</th></tr></thead><tbody>
         {activity.items.map((item) => {
           const actual = itemActualVolume(activity, item);
           const progress = item.plannedVolume > 0 ? actual / item.plannedVolume * 100 : 0;
@@ -1026,11 +1026,7 @@ function RealizationView({ activity, categories, onEdit }: { activity: Activity;
         {activity.items.length === 0 && <tr><td colSpan={8} className="empty-cell">Belum ada komponen anggaran.</td></tr>}
       </tbody></table></div>
     </section>
-    <section className="panel page-panel"><div className="panel-heading"><div><h3>Permasalahan dan tindak lanjut</h3><p>Catatan pengendalian untuk setiap komponen kegiatan.</p></div></div>
-      <div className="table-scroll"><table className="data-table"><thead><tr><th>Komponen</th><th>Permasalahan</th><th>Tindak lanjut</th><th>Aksi</th></tr></thead><tbody>
-        {activity.items.map((item) => <tr key={item.id}><td>{item.name}</td><td>{item.issueDescription || '—'}</td><td>{item.followUp || '—'}</td><td><button className="button-small" onClick={() => onEdit(item)}><Pencil size={13} /> Edit catatan</button></td></tr>)}
-      </tbody></table></div>
-    </section>
+
   </>;
 }
 
@@ -1075,7 +1071,7 @@ function PurchasesView({ activity, categories, onAdd, onEdit, onDelete }: {
       <div className="table-scroll"><table className="data-table"><thead><tr><th>Tanggal</th><th>Barang / satuan</th><th>Kategori</th><th>Komponen tertaut</th><th>Jumlah</th><th>Harga satuan</th><th>Total</th><th>Penyedia / bukti</th><th>Aksi</th></tr></thead><tbody>
         {purchases.slice().sort((a, b) => b.purchaseDate.localeCompare(a.purchaseDate)).map((purchase) => {
           const linkedItem = activity.items.find((item) => item.id === purchase.budgetItemId);
-          return <tr key={purchase.id}><td>{purchase.purchaseDate}</td><td><div className="table-primary">{purchase.name}</div><div className="table-secondary">{purchase.specification || '—'}</div></td><td>{categories.find((category) => category.id === purchase.categoryId)?.name ?? '—'}</td><td>{linkedItem?.name ?? <span className="status-badge status-draf">Belum ditautkan</span>}</td><td>{formatNumber(purchase.quantity)} {purchase.specification}</td><td>{formatCurrency(purchase.unitPrice)}</td><td className="strong-cell">{formatCurrency(purchaseAmount(purchase))}</td><td>{purchase.supplier || '—'}<div className="table-secondary">{purchase.reference || ''}</div></td><td><div className="row-actions"><button className="icon-button table-action" aria-label="Edit transaksi" onClick={() => onEdit(purchase)}><Pencil size={14} /></button><button className="icon-button table-action danger-action" aria-label="Hapus transaksi" onClick={() => onDelete(purchase.id)}><Trash2 size={14} /></button></div></td></tr>;
+          return <tr key={purchase.id}><td>{purchase.purchaseDate}</td><td><div className="table-primary">{purchase.name}</div><div className="table-secondary">{linkedItem?.unit ?? purchase.specification ?? '—'}</div></td><td>{categories.find((category) => category.id === purchase.categoryId)?.name ?? '—'}</td><td>{linkedItem?.name ?? <span className="status-badge status-draf">Belum ditautkan</span>}</td><td>{formatNumber(purchase.quantity)} {linkedItem?.unit ?? purchase.specification}</td><td>{formatCurrency(purchase.unitPrice)}</td><td className="strong-cell">{formatCurrency(purchaseAmount(purchase))}</td><td>{purchase.supplier || '—'}<div className="table-secondary">{purchase.reference || ''}</div></td><td><div className="row-actions"><button className="icon-button table-action" aria-label="Edit transaksi" onClick={() => onEdit(purchase)}><Pencil size={14} /></button><button className="icon-button table-action danger-action" aria-label="Hapus transaksi" onClick={() => onDelete(purchase.id)}><Trash2 size={14} /></button></div></td></tr>;
         })}
         {purchases.length === 0 && <tr><td colSpan={9} className="empty-cell">Belum ada transaksi. Catat pembelian agar realisasi fisik dan keuangan dapat dihitung dari bukti transaksi.</td></tr>}
       </tbody></table></div>
@@ -1375,7 +1371,7 @@ function PurchaseModal({ activity, categories, purchase, restoreFocus, onClose, 
   const linkedItem = activity.items.find((item) => item.id === purchase?.budgetItemId);
   const [budgetItemId, setBudgetItemId] = useState(purchase?.budgetItemId ?? (initialItem?.categoryId === categoryId ? initialItem.id : ''));
   const [name, setName] = useState(purchase?.name ?? linkedItem?.name ?? '');
-  const [specification, setSpecification] = useState(purchase?.specification ?? linkedItem?.unit ?? 'pcs');
+  const [specification, setSpecification] = useState(purchase?.budgetItemId ? linkedItem?.unit ?? purchase?.specification ?? 'pcs' : purchase?.specification ?? linkedItem?.unit ?? 'pcs');
   const [quantity, setQuantity] = useState(purchase?.quantity ?? 1);
   const [unitPrice, setUnitPrice] = useState(purchase?.unitPrice ?? linkedItem?.unitPrice ?? 0);
   const fallbackReportMonth = activity.reportMonth ?? new Date().getMonth();
@@ -1432,7 +1428,7 @@ function PurchaseModal({ activity, categories, purchase, restoreFocus, onClose, 
       <label className="form-field"><span>Kategori belanja <b>*</b></span><select value={categoryId} onChange={(event) => changeCategory(event.target.value)}>{categories.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}</select></label>
       <label className="form-field span-two"><span>Komponen anggaran tertaut</span><select value={budgetItemId} onChange={(event) => selectItem(event.target.value)}><option value="">— Tidak ditautkan —</option>{matchingItems.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
       <label className="form-field span-two"><span>Nama barang <b>*</b></span><input autoFocus required maxLength={300} value={name} onChange={(event) => setName(event.target.value)} placeholder="Nama barang yang dibeli" /></label>
-      <label className="form-field"><span>Satuan <b>*</b></span><select required value={specification} onChange={(event) => setSpecification(event.target.value)}>{!UNIT_OPTIONS.includes(specification as typeof UNIT_OPTIONS[number]) && <option value={specification}>{specification}</option>}{UNIT_OPTIONS.map((option) => <option key={option} value={option}>{option}</option>)}</select></label>
+      <label className="form-field"><span>Satuan <b>*</b></span><select required disabled={Boolean(budgetItemId)} value={specification} onChange={(event) => setSpecification(event.target.value)}>{!UNIT_OPTIONS.includes(specification as typeof UNIT_OPTIONS[number]) && <option value={specification}>{specification}</option>}{UNIT_OPTIONS.map((option) => <option key={option} value={option}>{option}</option>)}</select></label>
       <label className="form-field"><span>Jumlah ({specification || 'satuan'}) <b>*</b></span><input required type="number" min="0.01" max={Number.MAX_SAFE_INTEGER} step="any" value={quantity} onChange={(event) => setQuantity(Number(event.target.value))} /></label>
       <label className="form-field"><span>Harga beli satuan (Rp) <b>*</b></span><input required type="number" min="0" max={Number.MAX_SAFE_INTEGER} step="1" value={unitPrice} onChange={(event) => setUnitPrice(Number(event.target.value))} /></label>
       <label className="form-field"><span>Penyedia / toko</span><input maxLength={200} value={supplier} onChange={(event) => setSupplier(event.target.value)} placeholder="Nama penyedia" /></label>
