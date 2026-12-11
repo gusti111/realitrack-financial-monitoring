@@ -567,3 +567,48 @@ button:disabled { cursor: not-allowed; opacity: .55; }
   .auth-card { padding: 26px 21px; border-radius: 17px; }
   .cloud-error-banner { align-items: flex-start; flex-direction: column; right: 12px; bottom: 12px; }
 }
+
+
+/* Account recovery and verification actions */
+.auth-link-button {
+  display: block;
+  margin: 2px auto 0;
+  padding: 7px 10px;
+  border: 0;
+  color: #2c67b5;
+  background: transparent;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 700;
+}
+.auth-link-button:disabled { cursor: wait; opacity: .6; }
+.recovery-continue { margin-top: 16px; }
+
+/* Printable annual report: browser print can also save the report as PDF. */
+.report-heading-actions { display: flex; align-items: center; gap: 10px; }
+.report-print-button { flex: 0 0 auto; }
+.report-overrun-note {
+  margin-top: 7px;
+  color: var(--red);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+@media (max-width: 520px) {
+  .report-heading-actions { align-items: flex-start; flex-direction: column; }
+}
+@media print {
+  @page { size: A4 portrait; margin: 14mm; }
+  html, body, #root { min-height: 0 !important; background: #fff !important; color: #111827 !important; }
+  .sidebar, .topbar, .sidebar-scrim, .page-heading, .page-footer,
+  .report-print-button, .toast-message, .cloud-error-banner { display: none !important; }
+  .main-area { margin: 0 !important; }
+  .page-content { max-width: none !important; padding: 0 !important; }
+  .app-shell { min-height: 0 !important; background: #fff !important; }
+  .detail-banner, .panel, .metric-card { break-inside: avoid; box-shadow: none !important; }
+  .detail-banner, .panel { border: 1px solid #d7dce4 !important; background: #fff !important; }
+  .data-table { font-size: 9pt !important; }
+  .data-table th, .data-table td { color: #111827 !important; border-color: #d7dce4 !important; }
+  .table-scroll { overflow: visible !important; }
+  .report-overrun-note { color: #9b1c1c !important; }
+}
