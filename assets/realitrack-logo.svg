@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="760" height="190" viewBox="0 0 760 190" role="img" aria-labelledby="title desc">
+  <title id="title">RealiTrack logo</title>
+  <desc id="desc">A geometric letter R combined with financial bars and an ascending arrow, followed by the RealiTrack wordmark.</desc>
+  <defs>
+    <linearGradient id="mark" x1="20" y1="20" x2="150" y2="160" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#55E6FF"/>
+      <stop offset=".52" stop-color="#278BFF"/>
+      <stop offset="1" stop-color="#2453D9"/>
+    </linearGradient>
+    <linearGradient id="word" x1="210" y1="45" x2="600" y2="130" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F8FAFC"/>
+      <stop offset="1" stop-color="#62B8FF"/>
+    </linearGradient>
+  </defs>
+  <g transform="translate(12 8)">
+    <path d="M31 39c0-13 10-23 23-23h53c34 0 58 22 58 53 0 20-10 36-27 45l30 48h-48l-26-43H78v43H31V39Zm47 39h28c10 0 16-5 16-14s-6-14-16-14H78v28Z" fill="url(#mark)"/>
+    <path d="M78 121h23v41H78zM111 105h23v57h-23zM144 87h23v75h-23z" fill="#2BC8F5" opacity=".95"/>
+    <path d="m84 112 45-42 15 15 34-39" fill="none" stroke="#F8FAFC" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="m164 46 17-3-3 18" fill="none" stroke="#F8FAFC" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <path d="M214 37v116" stroke="#27456F" stroke-width="2"/>
+  <text x="247" y="103" fill="url(#word)" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="66" font-weight="750" letter-spacing="-2">RealiTrack</text>
+  <text x="250" y="139" fill="#9FB4D4" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="18" font-weight="500" letter-spacing="4">FINANCIAL MONITORING</text>
+</svg>
