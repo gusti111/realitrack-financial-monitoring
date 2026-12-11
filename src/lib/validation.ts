@@ -34,8 +34,8 @@ export function validateBudgetItemInput(values: BudgetItemInput): string | null 
   if (!Number.isFinite(values.plannedVolume) || values.plannedVolume <= 0 || values.plannedVolume > MAX_SAFE_AMOUNT) {
     return 'Volume rencana harus lebih besar dari nol dan berada dalam batas angka yang aman.';
   }
-  if (!Number.isFinite(values.unitPrice) || values.unitPrice < 0 || values.unitPrice > MAX_SAFE_AMOUNT) {
-    return 'Harga satuan harus berupa angka nol atau lebih dan berada dalam batas aman.';
+  if (!Number.isSafeInteger(values.unitPrice) || values.unitPrice < 0) {
+    return 'Harga satuan harus berupa rupiah bulat dan tidak boleh negatif.';
   }
   if (!Number.isFinite(values.actualVolume) || values.actualVolume < 0 || values.actualVolume > MAX_SAFE_AMOUNT) {
     return 'Volume aktual harus berupa angka nol atau lebih dan berada dalam batas aman.';
@@ -44,8 +44,8 @@ export function validateBudgetItemInput(values: BudgetItemInput): string | null 
     return 'Perbandingan volume aktual terhadap rencana terlalu besar untuk dihitung dengan aman.';
   }
   const budget = values.plannedVolume * values.unitPrice;
-  if (!Number.isFinite(budget) || budget > MAX_SAFE_AMOUNT) {
-    return 'Hasil volume dikalikan harga satuan melebihi batas angka yang aman.';
+  if (!Number.isSafeInteger(budget) || budget < 0 || budget > MAX_SAFE_AMOUNT) {
+    return 'Hasil volume dikalikan harga satuan harus berupa rupiah bulat dalam batas angka yang aman.';
   }
   return null;
 }
@@ -54,6 +54,6 @@ export function validateBudgetItemInput(values: BudgetItemInput): string | null 
 export function parseNonNegativeNumberInput(rawValue: string): number | null {
   if (rawValue.trim() === '') return 0;
   const parsed = Number(rawValue);
-  if (!Number.isFinite(parsed) || parsed < 0 || parsed > MAX_SAFE_AMOUNT) return null;
+  if (!Number.isSafeInteger(parsed) || parsed < 0 || parsed > MAX_SAFE_AMOUNT) return null;
   return parsed;
 }
