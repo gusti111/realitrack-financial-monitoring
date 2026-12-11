@@ -79,3 +79,25 @@ test('persists the selected theme across reloads and restores focus after closin
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(addActivityButton).toBeFocused();
 });
+
+
+test('restores a validated JSON backup and reports the imported workspace', async ({ page }) => {
+  await page.getByRole('button', { name: 'Pengaturan' }).click();
+  const payload = await page.evaluate(() => {
+    const raw = localStorage.getItem('realitrack.workspace.v1');
+    if (!raw) throw new Error('Demo workspace was not initialized.');
+    const data = JSON.parse(raw);
+    data.activities[0].name = 'Kegiatan hasil pemulihan cadangan';
+    return JSON.stringify(data);
+  });
+
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'realitrack-backup.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(payload, 'utf-8'),
+  });
+
+  await expect(page.getByRole('status')).toContainText('Data workspace berhasil dipulihkan');
+  await page.getByRole('button', { name: 'Daftar Kegiatan' }).click();
+  await expect(page.getByText('Kegiatan hasil pemulihan cadangan')).toBeVisible();
+});
