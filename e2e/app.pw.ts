@@ -82,7 +82,7 @@ test('persists the selected theme across reloads and restores focus after closin
 
 
 test('restores a validated JSON backup and reports the imported workspace', async ({ page }) => {
-  await page.getByRole('button', { name: 'Pengaturan' }).click();
+  await page.getByRole('button', { name: 'Pengaturan', exact: true }).click();
   const payload = await page.evaluate(() => {
     const raw = localStorage.getItem('realitrack.workspace.v1');
     if (!raw) throw new Error('Demo workspace was not initialized.');
@@ -115,4 +115,23 @@ test('offers a printable annual report that can be saved as PDF', async ({ page 
   });
   await printButton.click();
   await expect(page.locator('html')).toHaveAttribute('data-print-requested', 'true');
+});
+
+
+test('keeps core screens within a mobile viewport without page-level horizontal overflow', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+
+  const expectNoHorizontalOverflow = async () => {
+    const widths = await page.evaluate(() => ({
+      viewport: document.documentElement.clientWidth,
+      document: document.documentElement.scrollWidth,
+    }));
+    expect(widths.document).toBeLessThanOrEqual(widths.viewport);
+  };
+
+  await expectNoHorizontalOverflow();
+  await page.getByRole('button', { name: 'Daftar Kegiatan', exact: true }).click();
+  await expectNoHorizontalOverflow();
+  await page.getByRole('button', { name: 'Rekapitulasi', exact: true }).click();
+  await expectNoHorizontalOverflow();
 });
