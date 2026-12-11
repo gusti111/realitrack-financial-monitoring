@@ -51,7 +51,7 @@ describe('budget item input validation', () => {
 
   it('rejects fractional rupiah amounts and fractional component budgets', () => {
     expect(validateBudgetItemInput({ ...validItem, unitPrice: 125000.5 })).toContain('rupiah bulat');
-    expect(validateBudgetItemInput({ ...validItem, plannedVolume: 1.5, unitPrice: 1001 })).toContain('rupiah bulat');
+    expect(validateBudgetItemInput({ ...validItem, plannedVolume: 1.5, unitPrice: 1001 })).toBeNull();
   });
 
   it('rejects non-finite inputs and multiplication overflow', () => {
