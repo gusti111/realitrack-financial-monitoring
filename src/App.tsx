@@ -420,7 +420,13 @@ function App() {
   };
 
   const handleDeleteItem = (itemId: string) => {
-    if (!selectedActivity || !window.confirm('Hapus komponen belanja ini?')) return;
+    if (!selectedActivity) return;
+    const linkedPurchases = (selectedActivity.purchaseRecords ?? []).filter((purchase) => purchase.budgetItemId === itemId);
+    if (linkedPurchases.length > 0) {
+      notify('Komponen ini masih ditautkan ke transaksi pembelian. Hapus atau tautkan ulang transaksi sebelum menghapus komponen.');
+      return;
+    }
+    if (!window.confirm('Hapus komponen belanja ini?')) return;
     if (!updateActivity(selectedActivity.id, (activity) => ({
       ...activity,
       items: activity.items.filter((item) => item.id !== itemId),
@@ -468,8 +474,8 @@ function App() {
 
   const handleExportCsv = () => {
     const fields = ['Kode Kegiatan', 'Nama Kegiatan', 'Kategori', 'Bulan', 'Realisasi Keuangan'];
-    const rows = data.activities.flatMap((activity) => categories.flatMap((category) =>
-      (activity.monthlyRealization[category.id] ?? []).map((amount, index) => [
+    const rows = data.activities.flatMap((activity) => categoryMetrics(activity, categories).flatMap((category) =>
+      category.monthly.map((amount, index) => [
         activity.code,
         activity.name,
         category.name,
@@ -781,6 +787,7 @@ function App() {
           {view === 'activities' && (
             <ActivitiesView
               data={data}
+              categories={categories}
               search={search}
               onSearch={setSearch}
               onSelect={(id) => { setSelectedActivityId(id); navigate('realization'); }}
@@ -918,7 +925,7 @@ function Dashboard({
             <thead><tr><th>Kegiatan</th><th>Unit kerja</th><th>Pagu anggaran</th><th>Realisasi</th><th>Serapan</th><th>Status</th></tr></thead>
             <tbody>
               {data.activities.slice(0, 5).map((activity) => {
-                const summary = activityMetrics(activity);
+                const summary = activityMetrics(activity, getWorkspaceCategories(data));
                 return <tr key={activity.id}><td><div className="table-primary">{activity.name}</div><div className="table-secondary">{activity.code}</div></td><td>{activity.unit}</td><td>{formatCurrency(summary.budget)}</td><td>{formatCurrency(summary.realized)}</td><td><div className="table-progress"><div className="progress-track"><div className="progress-fill" style={{ width: `${Math.min(100, summary.financialRate)}%` }} /></div><span>{formatPercent(summary.financialRate)}</span></div></td><td><StatusBadge status={activity.status} /></td></tr>;
               })}
               {data.activities.length === 0 && <tr><td colSpan={6} className="empty-cell">Belum ada kegiatan yang ditambahkan.</td></tr>}
@@ -947,6 +954,7 @@ function StatusBadge({ status }: { status: ActivityStatus }) {
 
 function ActivitiesView({
   data,
+  categories,
   search,
   onSearch,
   onSelect,
@@ -954,6 +962,7 @@ function ActivitiesView({
   onDelete,
 }: {
   data: WorkspaceData;
+  categories: BudgetCategory[];
   search: string;
   onSearch: (value: string) => void;
   onSelect: (id: string) => void;
@@ -973,7 +982,7 @@ function ActivitiesView({
         <thead><tr><th>Kode / Nama kegiatan</th><th>Program</th><th>Unit kerja</th><th>Tahun</th><th>Pagu</th><th>Realisasi</th><th>Status</th><th>Aksi</th></tr></thead>
         <tbody>
           {filtered.map((activity) => {
-            const summary = activityMetrics(activity);
+            const summary = activityMetrics(activity, categories);
             return <tr key={activity.id}>
               <td><div className="table-primary">{activity.name}</div><div className="table-secondary">{activity.code}</div></td>
               <td>{activity.program || '—'}</td><td>{activity.unit}</td><td>{activity.fiscalYear}</td>
