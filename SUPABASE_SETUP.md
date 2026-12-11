@@ -25,7 +25,9 @@ The hosted project already contains `public.workspaces` with the following struc
 | `user_id` | `uuid` | Primary key referencing `auth.users.id`. |
 | `data` | `jsonb` | Workspace object containing the user's activities. |
 | `updated_at` | `timestamptz` | Last workspace update timestamp. |
-| `revision` | `integer` | Workspace version used to detect stale concurrent updates. |
+| `revision` | `integer` | Server-managed workspace version used to detect stale concurrent updates. |
+
+A private trigger sets `revision` to 1 on insert and increments it on every update. It also sets `updated_at` using the database clock. Authenticated clients are granted only `INSERT(user_id, data)`, `UPDATE(data)`, and `SELECT`; they cannot supply or modify revision/timestamp values.
 
 RLS is enabled with three ownership policies:
 
@@ -33,9 +35,11 @@ RLS is enabled with three ownership policies:
 - **INSERT** — a user can create only a workspace owned by their authenticated user ID.
 - **UPDATE** — a user can update only their own row, and the ownership value must remain unchanged.
 
+Database-level JSON checks protect the outer workspace object, activity array, maximum activity count, and payload size. The application performs stricter nested field validation before save. Direct manual Data API writes should still be avoided; institutional use needs a fully reviewed server-side data validation policy.
+
 Anonymous table access is not granted. The current data model stores one personal workspace per signed-in account; it does not provide a shared team or institutional workspace.
 
-The canonical schema is maintained in [`supabase/schema.sql`](supabase/schema.sql).
+The canonical fresh-project schema is maintained in [`supabase/schema.sql`](supabase/schema.sql). Ordered migrations are stored under [`supabase/migrations/`](supabase/migrations/). The repository includes the full sequence from initial table creation through server-managed concurrency revisions.
 
 ## 3. Auth Site URL and redirect allow-list
 
@@ -73,7 +77,7 @@ Then add or replace the secret in GitHub:
 
 The workflow is restricted to `main`. The access token is supplied through GitHub Secrets and is not stored in the repository. Never paste the token into source code, a committed file, an issue, or a chat.
 
-**Troubleshooting:** If the workflow reports `403` with `Missing required permission(s): auth_config_write`, the token does not have the required Auth Config write permission. Create a scoped token with both permissions listed above, replace the GitHub secret, and rerun the workflow. A successful workflow run is the confirmation that the hosted URL settings match the repository configuration.
+**Troubleshooting:** If the workflow reports `403` with `Missing required permission(s): auth_config_write`, the token does not have the required Auth Config write permission. Create a scoped token with both permissions listed above, replace the GitHub secret, and rerun the workflow. A successful workflow run is the confirmation that the hosted URL settings match the repository configuration. As of the latest audit, the workflow returned HTTP 403 with `Missing required permission(s): auth_config_write`; until the secret is replaced with the correct scoped permission, production email verification and recovery redirects remain unverified.
 
 The current production URL is the GitHub Pages project URL listed above. Update `supabase/config.toml` and the hosted Auth settings together if the deployment URL changes.
 
