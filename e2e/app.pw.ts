@@ -94,7 +94,7 @@ test('restores a validated JSON backup and reports the imported workspace', asyn
   await page.locator('input[type="file"]').setInputFiles({
     name: 'realitrack-backup.json',
     mimeType: 'application/json',
-    buffer: Buffer.from(payload, 'utf-8'),
+    buffer: Buffer.from(`\uFEFF${payload}`, 'utf-8'),
   });
 
   await expect(page.getByRole('status')).toContainText('Data workspace berhasil dipulihkan');
