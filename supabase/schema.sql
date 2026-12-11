@@ -1,5 +1,6 @@
--- RealiTrack v1.2.0 cloud workspace schema.
--- Run once in the Supabase SQL Editor for a new project.
+-- RealiTrack v1.2.1 cloud workspace schema.
+-- Canonical fresh-project schema. Existing projects should use the ordered
+-- files in supabase/migrations instead of replaying this file.
 
 create table if not exists public.workspaces (
   user_id uuid primary key references auth.users (id) on delete cascade,
@@ -48,6 +49,43 @@ create policy "Users can update their own workspace"
   using ((select auth.uid()) = user_id)
   with check ((select auth.uid()) = user_id);
 
+create schema if not exists private;
+revoke all on schema private from public, anon;
+grant usage on schema private to authenticated;
+
+create or replace function private.set_workspace_revision_fields()
+returns trigger
+language plpgsql
+set search_path = ''
+as $function$
+begin
+  if tg_op = 'INSERT' then
+    new.revision := 1;
+  else
+    if old.revision >= 2147483647 then
+      raise exception 'Workspace revision limit reached.'
+        using errcode = '22003';
+    end if;
+    new.revision := old.revision + 1;
+  end if;
+
+  new.updated_at := pg_catalog.clock_timestamp();
+  return new;
+end;
+$function$;
+
+revoke all on function private.set_workspace_revision_fields() from public, anon;
+grant execute on function private.set_workspace_revision_fields() to authenticated;
+
+drop trigger if exists workspaces_set_revision_fields on public.workspaces;
+create trigger workspaces_set_revision_fields
+  before insert or update on public.workspaces
+  for each row
+  execute function private.set_workspace_revision_fields();
+
 revoke all on table public.workspaces from anon, public;
+revoke insert, update on table public.workspaces from authenticated;
 grant usage on schema public to authenticated;
-grant select, insert, update on table public.workspaces to authenticated;
+grant select on table public.workspaces to authenticated;
+grant insert (user_id, data) on table public.workspaces to authenticated;
+grant update (data) on table public.workspaces to authenticated;
