@@ -703,8 +703,8 @@ function App() {
         </div>
 
         <div className="workspace-switcher">
-          <div className="workspace-avatar">{cloudEnabled ? 'CL' : 'DK'}</div>
-          <div className="workspace-meta"><strong>{cloudEnabled ? 'Workspace pribadi' : 'Demo Workspace'}</strong><span>{cloudEnabled ? 'Akun tersinkronisasi' : `Unit kerja · ${data.activities[0]?.fiscalYear ?? new Date().getFullYear()}`}</span></div>
+          <div className="workspace-avatar">{cloudEnabled ? 'CL' : 'LO'}</div>
+          <div className="workspace-meta"><strong>{cloudEnabled ? 'Workspace pribadi' : 'Workspace Lokal'}</strong><span>{cloudEnabled ? 'Akun tersinkronisasi' : `Data perangkat ini · ${data.activities[0]?.fiscalYear ?? new Date().getFullYear()}`}</span></div>
           <ChevronDown size={15} className="muted-icon" />
         </div>
 
@@ -732,7 +732,7 @@ function App() {
           </div>
           <div className="profile-row">
             <div className="profile-avatar">GF</div>
-            <div className="profile-text"><strong>{cloudEnabled ? (session?.user.email ?? 'Pengguna') : 'Demo Operator'}</strong><span>{cloudEnabled ? 'Akun cloud' : 'Workspace lokal'}</span></div>
+            <div className="profile-text"><strong>{cloudEnabled ? (session?.user.email ?? 'Pengguna') : 'Operator Lokal'}</strong><span>{cloudEnabled ? 'Akun cloud' : 'Penyimpanan lokal'}</span></div>
             {cloudEnabled && <button className="icon-button" aria-label="Keluar dari akun" title="Keluar" onClick={() => void handleSignOut()}><LogOut size={16} /></button>}
             <button className="icon-button" aria-label="Pengaturan tampilan" onClick={() => setDarkMode((current) => !current)}>{darkMode ? <Sun size={17} /> : <Moon size={17} />}</button>
           </div>
@@ -830,7 +830,7 @@ function App() {
           {data.activities.length === 0 && view !== 'settings' && (
             <EmptyState onCreate={() => openModal({ type: 'activity' })} />
           )}
-          <footer className="page-footer"><span>RealiTrack <b>v1.2.1</b></span><span>{cloudEnabled ? `Cloud workspace · ${syncStatus === 'saved' ? 'Perubahan tersimpan' : syncStatus === 'saving' ? 'Menyimpan perubahan' : syncStatus === 'error' ? 'Perlu pemeriksaan sinkronisasi' : 'Memuat data'}` : 'Local demo workspace · Data tersimpan di browser ini'}</span></footer>
+          <footer className="page-footer"><span>RealiTrack <b>v1.2.1</b></span><span>{cloudEnabled ? `Cloud workspace · ${syncStatus === 'saved' ? 'Perubahan tersimpan' : syncStatus === 'saving' ? 'Menyimpan perubahan' : syncStatus === 'error' ? 'Perlu pemeriksaan sinkronisasi' : 'Memuat data'}` : 'Local workspace · Data tersimpan di perangkat ini'}</span></footer>
         </div>
       </main>
 
@@ -1168,7 +1168,7 @@ function SettingsView({ activityCount, itemCount, darkMode, onTheme, onExportJso
         <div className="settings-row"><div><strong>Reset workspace demo</strong><span>Perubahan lokal akan diganti dengan data simulasi awal.</span></div><button className="button-danger" onClick={onReset}><Trash2 size={15} /> Reset data demo</button></div>
       </section>
     )}
-    <div className="notice-card"><ShieldCheck size={18} /><div><strong>Catatan penggunaan dan keamanan</strong><p>{storageMode === 'Supabase Cloud' ? 'Workspace cloud dipisahkan berdasarkan akun pengguna dan dibatasi dengan Row Level Security (RLS). Cache offline tersimpan per perangkat dan konflik versi ditolak agar data baru tidak tertimpa. Riwayat di aplikasi masih berupa catatan workspace pada sisi klien; role organisasi, persetujuan, serta audit trail server yang tidak dapat diubah belum diterapkan.' : 'Versi ini berjalan dalam mode demo lokal. Data dan riwayat hanya tersimpan di browser perangkat ini, bukan dibagikan ke perangkat lain. Autentikasi, database terpusat, dan hak akses pengguna belum aktif. Gunakan data simulasi, bukan data keuangan rahasia.'}</p></div></div>
+    <div className="notice-card"><ShieldCheck size={18} /><div><strong>Catatan penggunaan dan keamanan</strong><p>{storageMode === 'Supabase Cloud' ? 'Workspace cloud dipisahkan berdasarkan akun pengguna dan dibatasi dengan Row Level Security (RLS). Cache offline tersimpan per perangkat dan konflik versi ditolak agar data baru tidak tertimpa. Riwayat di aplikasi masih berupa catatan workspace pada sisi klien; role organisasi, persetujuan, serta audit trail server yang tidak dapat diubah belum diterapkan.' : 'Mode penyimpanan lokal aktif. Data dan riwayat tersimpan hanya di browser/perangkat ini, baik saat online maupun offline, dan tidak disinkronkan ke laptop lain. Data dapat hilang bila data browser dihapus; buat cadangan JSON secara berkala. Aplikasi ini belum merupakan sistem keuangan institusional resmi.'}</p></div></div>
   </div>;
 }
 
