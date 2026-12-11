@@ -4,6 +4,7 @@ dist/
 .env.*
 !.env.example
 !.env.demo
+!.env.test
 *.log
 .DS_Store
 .vscode/
