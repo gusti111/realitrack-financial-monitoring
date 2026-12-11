@@ -161,13 +161,37 @@ test('keeps core screens within mobile, tablet, and desktop viewports', async ({
   ];
 
   const expectNoHorizontalOverflow = async () => {
-    const widths = await page.evaluate(() => ({
-      viewport: document.documentElement.clientWidth,
-      document: document.documentElement.scrollWidth,
-      body: document.body.scrollWidth,
-    }));
-    expect(widths.document, `document overflow at ${widths.viewport}px`).toBeLessThanOrEqual(widths.viewport);
-    expect(widths.body, `body overflow at ${widths.viewport}px`).toBeLessThanOrEqual(widths.viewport);
+    const widths = await page.evaluate(() => {
+      const viewport = document.documentElement.clientWidth;
+      const offenders = Array.from(document.body.querySelectorAll('*'))
+        .map((element) => {
+          const rect = element.getBoundingClientRect();
+          const style = getComputedStyle(element);
+          const className = typeof element.className === 'string' ? element.className : '';
+          return {
+            tag: element.tagName.toLowerCase(),
+            className: className.toString().slice(0, 90),
+            text: (element.textContent ?? '').trim().slice(0, 45),
+            left: Math.round(rect.left),
+            right: Math.round(rect.right),
+            width: Math.round(rect.width),
+            scrollWidth: element.scrollWidth,
+            overflowX: style.overflowX,
+          };
+        })
+        .filter((element) => element.right > viewport + 1 || element.left < -1)
+        .sort((a, b) => b.right - a.right)
+        .slice(0, 8);
+      return {
+        viewport,
+        document: document.documentElement.scrollWidth,
+        body: document.body.scrollWidth,
+        offenders,
+      };
+    });
+    const details = JSON.stringify(widths.offenders);
+    expect(widths.document, `document overflow at ${widths.viewport}px: ${details}`).toBeLessThanOrEqual(widths.viewport);
+    expect(widths.body, `body overflow at ${widths.viewport}px: ${details}`).toBeLessThanOrEqual(widths.viewport);
   };
 
   for (const width of viewportWidths) {
