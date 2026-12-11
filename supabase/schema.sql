@@ -11,6 +11,9 @@ create table if not exists public.workspaces (
   ),
   constraint workspaces_max_activities check (
     jsonb_array_length(data -> 'activities') <= 500
+  ),
+  constraint workspaces_data_size_limit check (
+    octet_length(data::text) <= 5242880
   )
 );
 
