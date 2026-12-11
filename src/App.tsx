@@ -81,6 +81,7 @@ function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [modal, setModal] = useState<ModalState>(null);
+  const modalOpenerRef = useRef<HTMLElement | null>(null);
   const [darkMode, setDarkMode] = useState<boolean>(() => {
     try {
       return window.localStorage.getItem('realitrack.theme') === 'dark';
@@ -131,6 +132,10 @@ function App() {
   const selectedMetrics = selectedActivity ? activityMetrics(selectedActivity) : null;
 
   const notify = (message: string) => setToast(message);
+  const openModal = (nextModal: Exclude<ModalState, null>) => {
+    modalOpenerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setModal(nextModal);
+  };
   const navigate = (nextView: ViewKey) => {
     setView(nextView);
     setSidebarOpen(false);
@@ -375,8 +380,8 @@ function App() {
               <p>{page.description}</p>
             </div>
             <div className="heading-actions">
-              {view === 'activities' && <button className="button-primary" onClick={() => setModal({ type: 'activity' })}><Plus size={16} /> Tambah kegiatan</button>}
-              {view === 'expenses' && selectedActivity && <button className="button-primary" onClick={() => setModal({ type: 'item' })}><Plus size={16} /> Tambah komponen</button>}
+              {view === 'activities' && <button className="button-primary" onClick={() => openModal({ type: 'activity' })}><Plus size={16} /> Tambah kegiatan</button>}
+              {view === 'expenses' && selectedActivity && <button className="button-primary" onClick={() => openModal({ type: 'item' })}><Plus size={16} /> Tambah komponen</button>}
               {view === 'dashboard' && (
                 <>
                   <label className="activity-select-wrap dashboard-year-filter">
@@ -399,15 +404,15 @@ function App() {
               search={search}
               onSearch={setSearch}
               onSelect={(id) => { setSelectedActivityId(id); navigate('realization'); }}
-              onEdit={(activity) => setModal({ type: 'activity', activity })}
+              onEdit={(activity) => openModal({ type: 'activity', activity })}
               onDelete={handleDeleteActivity}
             />
           )}
           {view === 'realization' && selectedActivity && selectedMetrics && (
-            <RealizationView activity={selectedActivity} onEdit={(item) => setModal({ type: 'physical', item })} />
+            <RealizationView activity={selectedActivity} onEdit={(item) => openModal({ type: 'physical', item })} />
           )}
           {view === 'expenses' && selectedActivity && (
-            <ExpensesView activity={selectedActivity} onAdd={() => setModal({ type: 'item' })} onEdit={(item) => setModal({ type: 'item', item })} onDelete={handleDeleteItem} />
+            <ExpensesView activity={selectedActivity} onAdd={() => openModal({ type: 'item' })} onEdit={(item) => openModal({ type: 'item', item })} onDelete={handleDeleteItem} />
           )}
           {view === 'monthly' && selectedActivity && <MonthlyView activity={selectedActivity} onChange={handleMonthlyChange} />}
           {view === 'reports' && selectedActivity && <ReportsView activity={selectedActivity} />}
@@ -424,7 +429,7 @@ function App() {
             />
           )}
           {data.activities.length === 0 && view !== 'settings' && (
-            <EmptyState onCreate={() => setModal({ type: 'activity' })} />
+            <EmptyState onCreate={() => openModal({ type: 'activity' })} />
           )}
           <footer className="page-footer"><span>RealiTrack <b>v1.1.0</b></span><span>Local demo workspace · Data tersimpan di browser ini</span></footer>
         </div>
@@ -435,12 +440,13 @@ function App() {
         <ActivityModal
           activity={modal.activity}
           existingCodes={data.activities.filter((activity) => activity.id !== modal.activity?.id).map((activity) => activity.code)}
+          restoreFocus={modalOpenerRef.current}
           onClose={() => setModal(null)}
           onSave={handleSaveActivity}
         />
       )}
-      {modal?.type === 'item' && selectedActivity && <BudgetItemModal item={modal.item} onClose={() => setModal(null)} onSave={(values) => handleSaveItem(values, modal.item?.id)} />}
-      {modal?.type === 'physical' && <PhysicalModal item={modal.item} onClose={() => setModal(null)} onSave={(value) => handleSavePhysical(modal.item.id, value)} />}
+      {modal?.type === 'item' && selectedActivity && <BudgetItemModal item={modal.item} restoreFocus={modalOpenerRef.current} onClose={() => setModal(null)} onSave={(values) => handleSaveItem(values, modal.item?.id)} />}
+      {modal?.type === 'physical' && <PhysicalModal item={modal.item} restoreFocus={modalOpenerRef.current} onClose={() => setModal(null)} onSave={(value) => handleSavePhysical(modal.item.id, value)} />}
       {toast && <div className="toast-message" role="status" aria-live="polite" aria-atomic="true"><span><Check size={15} /></span>{toast}</div>}
     </div>
   );
@@ -674,7 +680,7 @@ function EmptyState({ onCreate }: { onCreate: () => void }) {
 interface ActivityFormValues extends Omit<Activity, 'id' | 'items' | 'monthlyRealization' | 'updatedAt'> {}
 interface BudgetItemFormValues extends Omit<BudgetItem, 'id'> {}
 
-function Modal({ title, description, children, onClose }: { title: string; description: string; children: ReactNode; onClose: () => void }) {
+function Modal({ title, description, children, onClose, restoreFocus }: { title: string; description: string; children: ReactNode; onClose: () => void; restoreFocus: HTMLElement | null }) {
   const dialogRef = useRef<HTMLElement | null>(null);
   const closeRef = useRef(onClose);
 
@@ -683,7 +689,6 @@ function Modal({ title, description, children, onClose }: { title: string; descr
   }, [onClose]);
 
   useEffect(() => {
-    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const dialog = dialogRef.current;
     const focusableSelector = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
     const focusable = () => Array.from(dialog?.querySelectorAll<HTMLElement>(focusableSelector) ?? []);
@@ -718,9 +723,9 @@ function Modal({ title, description, children, onClose }: { title: string; descr
     document.addEventListener('keydown', handleKeyDown);
     return () => {
       document.removeEventListener('keydown', handleKeyDown);
-      previousFocus?.focus();
+      if (restoreFocus?.isConnected) restoreFocus.focus();
     };
-  }, []);
+  }, [restoreFocus]);
 
   return <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
     <section ref={dialogRef} className="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title" aria-describedby="modal-description" tabIndex={-1}>
@@ -736,11 +741,13 @@ function Modal({ title, description, children, onClose }: { title: string; descr
 function ActivityModal({
   activity,
   existingCodes,
+  restoreFocus,
   onClose,
   onSave,
 }: {
   activity?: Activity;
   existingCodes: string[];
+  restoreFocus: HTMLElement | null;
   onClose: () => void;
   onSave: (values: ActivityFormValues, activityId?: string) => void;
 }) {
@@ -760,7 +767,7 @@ function ActivityModal({
     if (validationError) { setError(validationError); return; }
     onSave(values, activity?.id);
   };
-  return <Modal title={activity ? "Edit kegiatan" : "Tambah kegiatan"} description="Lengkapi informasi kegiatan dan status pelaksanaannya." onClose={onClose}>
+  return <Modal title={activity ? "Edit kegiatan" : "Tambah kegiatan"} description="Lengkapi informasi kegiatan dan status pelaksanaannya." restoreFocus={restoreFocus} onClose={onClose}>
     <form className="form-grid" onSubmit={submit}>
       <label className="form-field span-two"><span>Nama kegiatan <b>*</b></span><input autoFocus required maxLength={300} value={name} onChange={(event) => setName(event.target.value)} placeholder="Contoh: Penyusunan laporan kinerja" /></label>
       <label className="form-field span-two"><span>Program</span><input value={program} onChange={(event) => setProgram(event.target.value)} placeholder="Nama program" /></label>
@@ -776,7 +783,7 @@ function ActivityModal({
   </Modal>;
 }
 
-function BudgetItemModal({ item, onClose, onSave }: { item?: BudgetItem; onClose: () => void; onSave: (values: BudgetItemFormValues) => void }) {
+function BudgetItemModal({ item, restoreFocus, onClose, onSave }: { item?: BudgetItem; restoreFocus: HTMLElement | null; onClose: () => void; onSave: (values: BudgetItemFormValues) => void }) {
   const [name, setName] = useState(item?.name ?? '');
   const [categoryId, setCategoryId] = useState<CategoryId>(item?.categoryId ?? 'atk');
   const [unit, setUnit] = useState(item?.unit ?? 'Paket');
@@ -791,7 +798,7 @@ function BudgetItemModal({ item, onClose, onSave }: { item?: BudgetItem; onClose
     if (validationError) { setError(validationError); return; }
     onSave(values);
   };
-  return <Modal title={item ? 'Edit komponen belanja' : 'Tambah komponen belanja'} description="Pagu komponen dihitung otomatis dari volume dikalikan harga satuan." onClose={onClose}>
+  return <Modal title={item ? 'Edit komponen belanja' : 'Tambah komponen belanja'} description="Pagu komponen dihitung otomatis dari volume dikalikan harga satuan." restoreFocus={restoreFocus} onClose={onClose}>
     <form className="form-grid" onSubmit={submit}>
       <label className="form-field span-two"><span>Nama komponen <b>*</b></span><input autoFocus value={name} onChange={(event) => setName(event.target.value)} placeholder="Nama barang atau kebutuhan" /></label>
       <label className="form-field span-two"><span>Kategori belanja</span><select value={categoryId} onChange={(event) => setCategoryId(event.target.value as CategoryId)}>{CATEGORY_OPTIONS.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
@@ -806,7 +813,7 @@ function BudgetItemModal({ item, onClose, onSave }: { item?: BudgetItem; onClose
   </Modal>;
 }
 
-function PhysicalModal({ item, onClose, onSave }: { item: BudgetItem; onClose: () => void; onSave: (value: number) => void }) {
+function PhysicalModal({ item, restoreFocus, onClose, onSave }: { item: BudgetItem; restoreFocus: HTMLElement | null; onClose: () => void; onSave: (value: number) => void }) {
   const [actualVolume, setActualVolume] = useState(item.actualVolume);
   const progress = item.plannedVolume > 0 ? (actualVolume / item.plannedVolume) * 100 : 0;
   const submit = (event: FormEvent<HTMLFormElement>) => {
@@ -814,7 +821,7 @@ function PhysicalModal({ item, onClose, onSave }: { item: BudgetItem; onClose: (
     if (!Number.isFinite(actualVolume) || actualVolume < 0 || actualVolume > Number.MAX_SAFE_INTEGER) return;
     onSave(actualVolume);
   };
-  return <Modal title="Perbarui realisasi fisik" description="Masukkan akumulasi volume yang telah direalisasikan." onClose={onClose}>
+  return <Modal title="Perbarui realisasi fisik" description="Masukkan akumulasi volume yang telah direalisasikan." restoreFocus={restoreFocus} onClose={onClose}>
     <form className="form-grid" onSubmit={submit}>
       <div className="item-preview span-two"><span>Komponen</span><strong>{item.name}</strong><small>Target {formatNumber(item.plannedVolume)} {item.unit}</small></div>
       <label className="form-field span-two"><span>Volume aktual</span><input autoFocus type="number" min="0" step="any" value={actualVolume} onChange={(event) => setActualVolume(Number(event.target.value))} /></label>
