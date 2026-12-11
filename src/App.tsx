@@ -992,32 +992,88 @@ function ActivitiesView({
   </section>;
 }
 
-function RealizationView({ activity, onEdit }: { activity: Activity; onEdit: (item: BudgetItem) => void }) {
-  const metrics = activityMetrics(activity);
+function RealizationView({ activity, categories, onEdit }: { activity: Activity; categories: BudgetCategory[]; onEdit: (item: BudgetItem) => void }) {
+  const metrics = activityMetrics(activity, categories);
   return <>
     <section className="detail-banner"><div><span className="detail-code">{activity.code} · {activity.fiscalYear}</span><h2>{activity.name}</h2><p>{activity.program} <span>•</span> {activity.unit}</p></div><StatusBadge status={activity.status} /></section>
-    <section className="metric-grid metric-grid-three"><MetricCard label="Volume direncanakan" value={formatNumber(activity.items.reduce((sum, item) => sum + item.plannedVolume, 0))} note={`${metrics.itemCount} komponen belanja`} icon={PackageCheck} tone="blue" /><MetricCard label="Volume terealisasi" value={formatNumber(activity.items.reduce((sum, item) => sum + item.actualVolume, 0))} note="Akumulasi volume aktual" icon={Check} tone="green" /><MetricCard label="Progres fisik" value={formatPercent(metrics.physicalRate)} note="Rata-rata progres setiap komponen" icon={TrendingUp} tone="violet" /></section>
-    <section className="panel page-panel"><div className="panel-heading"><div><h3>Progres per komponen</h3><p>Perbarui volume aktual sesuai pelaksanaan kegiatan.</p></div><span className="subtle-chip">{activity.items.length} item</span></div>
-      <div className="table-scroll" role="region" aria-label="Tabel data, dapat digulir secara horizontal" tabIndex={0}><table className="data-table"><thead><tr><th>Komponen / kategori</th><th>Volume rencana</th><th>Volume aktual</th><th>Satuan</th><th>Pagu komponen</th><th>Progres fisik</th><th>Aksi</th></tr></thead><tbody>
-        {activity.items.map((item) => { const progress = item.plannedVolume > 0 ? (item.actualVolume / item.plannedVolume) * 100 : 0; const category = CATEGORY_OPTIONS.find((option) => option.id === item.categoryId); return <tr key={item.id}><td><div className="table-primary">{item.name}</div><div className="table-secondary">{category?.name ?? 'Lainnya'}</div></td><td>{formatNumber(item.plannedVolume)}</td><td className="strong-cell">{formatNumber(item.actualVolume)}</td><td>{item.unit}</td><td>{formatCurrency(itemBudget(item))}</td><td><div className="table-progress"><div className="progress-track"><div className={`progress-fill ${progress > 100 ? 'progress-over' : ''}`} style={{ width: `${Math.min(100, progress)}%` }} /></div><span>{formatPercent(progress)}</span></div></td><td><button className="button-small" onClick={() => onEdit(item)}><Pencil size={13} /> Perbarui</button></td></tr>; })}
-        {activity.items.length === 0 && <tr><td colSpan={7} className="empty-cell">Belum ada komponen. Tambahkan komponen melalui menu Rincian Belanja.</td></tr>}
+    <section className="metric-grid metric-grid-three"><MetricCard label="Volume direncanakan" value={formatNumber(activity.items.reduce((sum, item) => sum + item.plannedVolume, 0))} note={`${metrics.itemCount} komponen belanja`} icon={PackageCheck} tone="blue" /><MetricCard label="Volume terealisasi" value={formatNumber(activity.items.reduce((sum, item) => sum + itemActualVolume(activity, item), 0))} note="Akumulasi volume dari transaksi pembelian" icon={Check} tone="green" /><MetricCard label="Progres fisik" value={formatPercent(metrics.physicalRate)} note="Rata-rata progres setiap komponen" icon={TrendingUp} tone="violet" /></section>
+    <section className="panel page-panel"><div className="panel-heading"><div><h3>Progres per komponen</h3><p>Volume aktual dan nilai realisasi otomatis mengikuti transaksi pembelian yang ditautkan.</p></div><span className="subtle-chip">{activity.items.length} item</span></div>
+      <div className="table-scroll" role="region" aria-label="Tabel progres per komponen" tabIndex={0}><table className="data-table"><thead><tr><th>Komponen / kategori</th><th>Volume rencana</th><th>Volume aktual</th><th>Satuan</th><th>Pagu</th><th>Realisasi</th><th>Progres fisik</th><th>Catatan</th></tr></thead><tbody>
+        {activity.items.map((item) => {
+          const actual = itemActualVolume(activity, item);
+          const progress = item.plannedVolume > 0 ? actual / item.plannedVolume * 100 : 0;
+          const realized = itemRealizedAmount(activity, item);
+          const category = categories.find((option) => option.id === item.categoryId);
+          const trackedByPurchase = (activity.purchaseRecords ?? []).some((purchase) => purchase.budgetItemId === item.id);
+          return <tr key={item.id}><td><div className="table-primary">{item.name}</div><div className="table-secondary">{category?.name ?? 'Kategori lainnya'}</div></td><td>{formatNumber(item.plannedVolume)}</td><td className="strong-cell">{formatNumber(actual)}</td><td>{item.unit}</td><td>{formatCurrency(itemBudget(item))}</td><td>{formatCurrency(realized)}</td><td><div className="table-progress"><div className="progress-track"><div className={`progress-fill ${progress > 100 ? 'progress-over' : ''}`} style={{ width: `${Math.min(100, progress)}%` }} /></div><span>{formatPercent(progress)}</span></div></td><td>{trackedByPurchase ? <span className="subtle-chip">Dari transaksi</span> : <button className="button-small" onClick={() => onEdit(item)}><Pencil size={13} /> Ubah volume</button>}</td></tr>;
+        })}
+        {activity.items.length === 0 && <tr><td colSpan={8} className="empty-cell">Belum ada komponen anggaran.</td></tr>}
+      </tbody></table></div>
+    </section>
+    <section className="panel page-panel"><div className="panel-heading"><div><h3>Permasalahan dan tindak lanjut</h3><p>Catatan pengendalian untuk setiap komponen kegiatan.</p></div></div>
+      <div className="table-scroll"><table className="data-table"><thead><tr><th>Komponen</th><th>Permasalahan</th><th>Tindak lanjut</th><th>Aksi</th></tr></thead><tbody>
+        {activity.items.map((item) => <tr key={item.id}><td>{item.name}</td><td>{item.issueDescription || '—'}</td><td>{item.followUp || '—'}</td><td><button className="button-small" onClick={() => onEdit(item)}><Pencil size={13} /> Edit catatan</button></td></tr>)}
       </tbody></table></div>
     </section>
   </>;
 }
 
-function ExpensesView({ activity, onAdd, onEdit, onDelete }: { activity: Activity; onAdd: () => void; onEdit: (item: BudgetItem) => void; onDelete: (id: string) => void }) {
-  const groups = categoryMetrics(activity);
+function ExpensesView({ activity, categories, onAdd, onEdit, onDelete, onManageCategory, onDeleteCategory }: {
+  activity: Activity;
+  categories: BudgetCategory[];
+  onAdd: () => void;
+  onEdit: (item: BudgetItem) => void;
+  onDelete: (id: string) => void;
+  onManageCategory: (category?: BudgetCategory) => void;
+  onDeleteCategory: (id: string) => void;
+}) {
+  const groups = categoryMetrics(activity, categories);
   return <>
-    <section className="detail-banner"><div><span className="detail-code">{activity.code} · {activity.fundingSource}</span><h2>{activity.name}</h2><p>{activity.unit} <span>•</span> Tahun anggaran {activity.fiscalYear}</p></div><button className="button-secondary" onClick={onAdd}><Plus size={15} /> Tambah komponen</button></section>
-    <section className="category-summary-grid">{groups.filter((group) => group.budget > 0).map((group) => <div className="category-summary-card" key={group.categoryId}><span>{group.name}</span><strong>{formatCompactCurrency(group.budget)}</strong><small>{formatPercent(group.rate)} terserap</small></div>)}</section>
-    <section className="panel page-panel"><div className="panel-heading"><div><h3>Komponen anggaran</h3><p>Daftar kebutuhan dan perhitungan pagu berdasarkan volume × harga satuan.</p></div><span className="subtle-chip">{activity.items.length} komponen</span></div>
-      <div className="table-scroll" role="region" aria-label="Tabel data, dapat digulir secara horizontal" tabIndex={0}><table className="data-table"><thead><tr><th>Nama komponen</th><th>Kategori</th><th>Volume</th><th>Satuan</th><th>Harga satuan</th><th>Total pagu</th><th>Aksi</th></tr></thead><tbody>
-        {activity.items.map((item) => <tr key={item.id}><td><div className="table-primary">{item.name}</div></td><td>{CATEGORY_OPTIONS.find((option) => option.id === item.categoryId)?.name}</td><td>{formatNumber(item.plannedVolume)}</td><td>{item.unit}</td><td>{formatCurrency(item.unitPrice)}</td><td className="strong-cell">{formatCurrency(itemBudget(item))}</td><td><div className="row-actions"><button className="icon-button table-action" aria-label={`Edit ${item.name}`} onClick={() => onEdit(item)}><Pencil size={15} /></button><button className="icon-button table-action danger-action" aria-label={`Hapus ${item.name}`} onClick={() => onDelete(item.id)}><Trash2 size={15} /></button></div></td></tr>)}
-        {activity.items.length === 0 && <tr><td colSpan={7} className="empty-cell">Belum ada komponen anggaran untuk kegiatan ini.</td></tr>}
-      </tbody><tfoot><tr><td colSpan={5}>TOTAL PAGU KEGIATAN</td><td className="strong-cell">{formatCurrency(activityMetrics(activity).budget)}</td><td /></tr></tfoot></table></div>
+    <section className="detail-banner"><div><span className="detail-code">{activity.code} · {activity.fundingSource}</span><h2>{activity.name}</h2><p>{activity.unit} <span>•</span> Tahun anggaran {activity.fiscalYear}</p></div><div className="row-actions"><button className="button-secondary" onClick={() => onManageCategory()}><Tags size={15} /> Tambah kategori</button><button className="button-primary" onClick={onAdd}><Plus size={15} /> Tambah komponen</button></div></section>
+    <section className="category-summary-grid">{groups.map((group) => <div className="category-summary-card" key={group.categoryId}><span>{group.name}</span><strong>{formatCompactCurrency(group.budget)}</strong><small>{formatPercent(group.rate)} terserap</small></div>)}</section>
+    <section className="panel page-panel"><div className="panel-heading"><div><h3>Komponen anggaran</h3><p>Pagu dihitung dari volume rencana × harga satuan.</p></div><span className="subtle-chip">{activity.items.length} komponen</span></div>
+      <div className="table-scroll" role="region" aria-label="Tabel komponen belanja" tabIndex={0}><table className="data-table"><thead><tr><th>Nama komponen</th><th>Kategori</th><th>Volume</th><th>Satuan</th><th>Harga satuan</th><th>Total pagu</th><th>Spesifikasi</th><th>Aksi</th></tr></thead><tbody>
+        {activity.items.map((item) => <tr key={item.id}><td><div className="table-primary">{item.name}</div><div className="table-secondary">{item.itemCode || item.productType || item.brand || ''}</div></td><td>{categories.find((category) => category.id === item.categoryId)?.name ?? '—'}</td><td>{formatNumber(item.plannedVolume)}</td><td>{item.unit}</td><td>{formatCurrency(item.unitPrice)}</td><td className="strong-cell">{formatCurrency(itemBudget(item))}</td><td>{item.specifications || item.technicalNotes || '—'}</td><td><div className="row-actions"><button className="icon-button table-action" aria-label={`Edit ${item.name}`} onClick={() => onEdit(item)}><Pencil size={15} /></button><button className="icon-button table-action danger-action" aria-label={`Hapus ${item.name}`} onClick={() => onDelete(item.id)}><Trash2 size={15} /></button></div></td></tr>)}
+        {activity.items.length === 0 && <tr><td colSpan={8} className="empty-cell">Belum ada komponen anggaran untuk kegiatan ini.</td></tr>}
+      </tbody><tfoot><tr><td colSpan={5}>TOTAL PAGU KEGIATAN</td><td className="strong-cell">{formatCurrency(activityMetrics(activity, categories).budget)}</td><td colSpan={2} /></tr></tfoot></table></div>
+    </section>
+    <section className="panel page-panel"><div className="panel-heading"><div><h3>Kategori belanja</h3><p>Kategori yang masih dipakai tidak dapat dihapus sebelum item dan transaksinya dipindahkan.</p></div><span className="subtle-chip">{categories.length} kategori</span></div>
+      <div className="category-summary-grid">{categories.map((category) => <article className="category-summary-card" key={category.id}><span>{category.short}</span><strong>{category.name}</strong><div className="row-actions"><button className="button-small" onClick={() => onManageCategory(category)}><Pencil size={12} /> Edit</button><button className="button-small" onClick={() => onDeleteCategory(category.id)}><Trash2 size={12} /> Hapus</button></div></article>)}</div>
     </section>
   </>;
+}
+
+function PurchasesView({ activity, categories, onAdd, onEdit, onDelete }: {
+  activity: Activity;
+  categories: BudgetCategory[];
+  onAdd: () => void;
+  onEdit: (purchase: PurchaseRecord) => void;
+  onDelete: (id: string) => void;
+}) {
+  const purchases = activity.purchaseRecords ?? [];
+  const total = purchases.reduce((sum, purchase) => sum + purchaseAmount(purchase), 0);
+  return <>
+    <section className="detail-banner"><div><span className="detail-code">{activity.code} · {activity.fiscalYear}</span><h2>{activity.name}</h2><p>Setiap transaksi dapat ditautkan ke komponen anggaran untuk memperbarui realisasi fisik dan keuangan.</p></div><button className="button-primary" onClick={onAdd}><Plus size={15} /> Catat pembelian</button></section>
+    <section className="metric-grid metric-grid-three"><MetricCard label="Jumlah transaksi" value={formatNumber(purchases.length)} note="Pembelian tercatat" icon={ShoppingCart} tone="blue" /><MetricCard label="Total pembelian" value={formatCompactCurrency(total)} note="Akumulasi seluruh transaksi" icon={CircleDollarSign} tone="green" /><MetricCard label="Belum ditautkan" value={formatNumber(purchases.filter((purchase) => !purchase.budgetItemId).length)} note="Transaksi perlu dikaitkan" icon={ClipboardList} tone="amber" /></section>
+    <section className="panel page-panel"><div className="panel-heading"><div><h3>Daftar transaksi pembelian</h3><p>Total transaksi dihitung otomatis: jumlah × harga beli satuan.</p></div><span className="subtle-chip">{purchases.length} transaksi</span></div>
+      <div className="table-scroll"><table className="data-table"><thead><tr><th>Tanggal</th><th>Barang / spesifikasi</th><th>Kategori</th><th>Komponen tertaut</th><th>Jumlah</th><th>Harga satuan</th><th>Total</th><th>Penyedia / bukti</th><th>Aksi</th></tr></thead><tbody>
+        {purchases.slice().sort((a, b) => b.purchaseDate.localeCompare(a.purchaseDate)).map((purchase) => {
+          const linkedItem = activity.items.find((item) => item.id === purchase.budgetItemId);
+          return <tr key={purchase.id}><td>{purchase.purchaseDate}</td><td><div className="table-primary">{purchase.name}</div><div className="table-secondary">{purchase.specification || 'Tanpa spesifikasi tambahan'}</div></td><td>{categories.find((category) => category.id === purchase.categoryId)?.name ?? '—'}</td><td>{linkedItem?.name ?? <span className="status-badge status-draf">Belum ditautkan</span>}</td><td>{formatNumber(purchase.quantity)}</td><td>{formatCurrency(purchase.unitPrice)}</td><td className="strong-cell">{formatCurrency(purchaseAmount(purchase))}</td><td>{purchase.supplier || '—'}<div className="table-secondary">{purchase.reference || ''}</div></td><td><div className="row-actions"><button className="icon-button table-action" aria-label="Edit transaksi" onClick={() => onEdit(purchase)}><Pencil size={14} /></button><button className="icon-button table-action danger-action" aria-label="Hapus transaksi" onClick={() => onDelete(purchase.id)}><Trash2 size={14} /></button></div></td></tr>;
+        })}
+        {purchases.length === 0 && <tr><td colSpan={9} className="empty-cell">Belum ada transaksi. Catat pembelian agar realisasi fisik dan keuangan dapat dihitung dari bukti transaksi.</td></tr>}
+      </tbody></table></div>
+    </section>
+  </>;
+}
+
+function ActivityLogView({ logs }: { logs: ActivityLog[] }) {
+  return <section className="panel page-panel"><div className="panel-heading"><div><h3>Audit trail workspace</h3><p>Perubahan data tercatat dengan waktu dan pengguna yang sedang masuk.</p></div><span className="subtle-chip">{logs.length} catatan</span></div>
+    <div className="table-scroll"><table className="data-table"><thead><tr><th>Waktu</th><th>Pengguna</th><th>Aksi</th><th>Ringkasan</th><th>ID kegiatan</th></tr></thead><tbody>
+      {logs.map((log) => <tr key={log.id}><td>{new Date(log.occurredAt).toLocaleString('id-ID')}</td><td>{log.actor}</td><td>{log.action}</td><td>{log.summary}</td><td>{log.activityId ?? '—'}</td></tr>)}
+      {logs.length === 0 && <tr><td colSpan={5} className="empty-cell">Belum ada riwayat perubahan pada workspace ini.</td></tr>}
+    </tbody></table></div>
+  </section>;
 }
 
 function MonthlyView({ activity, onChange }: { activity: Activity; onChange: (categoryId: CategoryId, monthIndex: number, value: string) => void }) {
