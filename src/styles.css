@@ -927,3 +927,190 @@ body { text-rendering: optimizeLegibility; }
     overscroll-behavior-x: contain;
   }
 }
+
+
+/* Motion system: restrained, fast, and transform/opacity focused. */
+:root {
+  --motion-ease-out: cubic-bezier(.16, 1, .3, 1);
+  --motion-ease-standard: cubic-bezier(.2, .7, .2, 1);
+  --motion-duration-fast: 160ms;
+  --motion-duration-medium: 260ms;
+  --motion-duration-enter: 460ms;
+}
+@keyframes rt-page-enter {
+  from { opacity: 0; transform: translate3d(0, 12px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+@keyframes rt-card-enter {
+  from { opacity: 0; transform: translate3d(0, 10px, 0) scale(.99); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes rt-chart-rise {
+  from { opacity: .35; transform: scaleY(.08); }
+  to { opacity: 1; transform: scaleY(1); }
+}
+@keyframes rt-fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes rt-auth-enter {
+  from { opacity: 0; transform: translate3d(0, 16px, 0) scale(.985); }
+  to { opacity: 1; transform: translate3d(0, 0, 0) scale(1); }
+}
+
+/* Page content is animated only when a screen is mounted. */
+.page-content > *:not(.page-footer) {
+  animation: rt-page-enter var(--motion-duration-enter) var(--motion-ease-out) both;
+}
+.page-content > *:nth-child(2) { animation-delay: 35ms; }
+.page-content > *:nth-child(3) { animation-delay: 65ms; }
+.page-content > *:nth-child(4) { animation-delay: 95ms; }
+.page-content > *:nth-child(5) { animation-delay: 125ms; }
+.page-content > *:nth-child(n + 6) { animation-delay: 145ms; }
+
+.metric-grid > *,
+.category-summary-grid > *,
+.dashboard-grid > *,
+.settings-layout > * {
+  animation: rt-card-enter 440ms var(--motion-ease-out) both;
+}
+.metric-grid > :nth-child(2),
+.category-summary-grid > :nth-child(2) { animation-delay: 45ms; }
+.metric-grid > :nth-child(3),
+.category-summary-grid > :nth-child(3) { animation-delay: 90ms; }
+.metric-grid > :nth-child(4),
+.category-summary-grid > :nth-child(4) { animation-delay: 135ms; }
+.dashboard-grid > :nth-child(2),
+.settings-layout > :nth-child(2) { animation-delay: 70ms; }
+
+.welcome-strip {
+  animation: rt-card-enter 560ms var(--motion-ease-out) both;
+}
+.chart-bar {
+  transform-origin: center bottom;
+  animation: rt-chart-rise 720ms var(--motion-ease-out) both;
+}
+.chart-column:nth-child(2) .chart-bar { animation-delay: 35ms; }
+.chart-column:nth-child(3) .chart-bar { animation-delay: 70ms; }
+.chart-column:nth-child(4) .chart-bar { animation-delay: 105ms; }
+.chart-column:nth-child(5) .chart-bar { animation-delay: 140ms; }
+.chart-column:nth-child(6) .chart-bar { animation-delay: 175ms; }
+.chart-column:nth-child(7) .chart-bar { animation-delay: 210ms; }
+.chart-column:nth-child(8) .chart-bar { animation-delay: 245ms; }
+.chart-column:nth-child(9) .chart-bar { animation-delay: 280ms; }
+.chart-column:nth-child(10) .chart-bar { animation-delay: 315ms; }
+.chart-column:nth-child(11) .chart-bar { animation-delay: 350ms; }
+.chart-column:nth-child(12) .chart-bar { animation-delay: 385ms; }
+.chart-column:nth-child(13) .chart-bar { animation-delay: 420ms; }
+
+.progress-fill {
+  transform-origin: left center;
+  transition: width 680ms var(--motion-ease-out);
+}
+.metric-card,
+.category-summary-card,
+.panel,
+.button-primary,
+.button-secondary,
+.button-danger,
+.button-small,
+.icon-button,
+.nav-item,
+.table-action {
+  transition-timing-function: var(--motion-ease-standard);
+}
+.metric-card,
+.category-summary-card {
+  transition: transform var(--motion-duration-medium) var(--motion-ease-out),
+    box-shadow var(--motion-duration-medium) ease,
+    border-color var(--motion-duration-fast) ease;
+}
+.category-summary-card:hover {
+  transform: translate3d(0, -3px, 0);
+  border-color: color-mix(in srgb, var(--blue) 28%, var(--line));
+  box-shadow: 0 12px 28px rgba(24, 48, 90, .08);
+}
+.button-primary,
+.button-secondary,
+.button-danger,
+.button-small,
+.icon-button {
+  transition: transform var(--motion-duration-fast) var(--motion-ease-out),
+    background-color var(--motion-duration-fast) ease,
+    border-color var(--motion-duration-fast) ease,
+    box-shadow var(--motion-duration-fast) ease,
+    color var(--motion-duration-fast) ease;
+}
+.button-primary:active:not(:disabled),
+.button-secondary:active:not(:disabled),
+.button-danger:active:not(:disabled),
+.button-small:active:not(:disabled),
+.icon-button:active:not(:disabled) {
+  transform: translate3d(0, 1px, 0) scale(.975);
+}
+.button-primary svg,
+.button-secondary svg,
+.button-danger svg,
+.button-small svg {
+  transition: transform var(--motion-duration-fast) var(--motion-ease-out);
+}
+.button-primary:hover:not(:disabled) svg,
+.button-secondary:hover:not(:disabled) svg {
+  transform: translate3d(2px, 0, 0);
+}
+.nav-item svg {
+  transition: transform var(--motion-duration-medium) var(--motion-ease-out), color var(--motion-duration-fast) ease;
+}
+.nav-item:hover svg { transform: translate3d(2px, 0, 0); }
+.nav-item-active svg { filter: drop-shadow(0 2px 5px rgba(109, 151, 255, .22)); }
+.data-table tbody tr {
+  transition: background-color var(--motion-duration-fast) ease;
+}
+.sidebar-scrim { animation: rt-fade-in 180ms ease both; }
+.modal-backdrop { animation-duration: 220ms; }
+.modal-card { animation-duration: 360ms; animation-timing-function: var(--motion-ease-out); }
+.toast-message { animation-duration: 320ms; animation-timing-function: var(--motion-ease-out); }
+.auth-card { animation: rt-auth-enter 520ms var(--motion-ease-out) both; }
+.cloud-error-banner { animation: rt-card-enter 360ms var(--motion-ease-out) both; }
+
+/* Avoid hover movement on touch-only devices. */
+@media (hover: none) {
+  .metric-card:hover,
+  .category-summary-card:hover,
+  .nav-item:hover {
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
+  .page-content > *:not(.page-footer),
+  .metric-grid > *,
+  .category-summary-grid > *,
+  .dashboard-grid > *,
+  .settings-layout > *,
+  .welcome-strip,
+  .chart-bar,
+  .auth-card,
+  .cloud-error-banner {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .metric-card:hover,
+  .category-summary-card:hover,
+  .button-primary:active:not(:disabled),
+  .button-secondary:active:not(:disabled),
+  .button-danger:active:not(:disabled),
+  .button-small:active:not(:disabled),
+  .icon-button:active:not(:disabled),
+  .nav-item:hover {
+    transform: none !important;
+  }
+}
