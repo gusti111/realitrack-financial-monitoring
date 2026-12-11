@@ -128,24 +128,46 @@ test('offers a printable annual report that can be saved as PDF', async ({ page 
 });
 
 
-test('keeps core screens within a mobile viewport without page-level horizontal overflow', async ({ page }) => {
-  await page.setViewportSize({ width: 375, height: 812 });
+test('keeps core screens within mobile, tablet, and desktop viewports', async ({ page }) => {
+  const viewportWidths = [320, 375, 768, 1024, 1440];
+  const navigationLabels = [
+    'Ringkasan',
+    'Daftar Kegiatan',
+    'Realisasi Fisik',
+    'Rincian Belanja',
+    'Database Bulanan',
+    'Rekapitulasi',
+    'Pengaturan',
+  ];
 
   const expectNoHorizontalOverflow = async () => {
     const widths = await page.evaluate(() => ({
       viewport: document.documentElement.clientWidth,
       document: document.documentElement.scrollWidth,
+      body: document.body.scrollWidth,
     }));
-    expect(widths.document).toBeLessThanOrEqual(widths.viewport);
+    expect(widths.document, `document overflow at ${widths.viewport}px`).toBeLessThanOrEqual(widths.viewport);
+    expect(widths.body, `body overflow at ${widths.viewport}px`).toBeLessThanOrEqual(widths.viewport);
   };
 
-  await expectNoHorizontalOverflow();
-  await page.getByRole('button', { name: 'Buka menu' }).click();
-  await expect(page.locator('.sidebar')).toHaveClass(/sidebar-open/);
-  await page.getByRole('button', { name: /Daftar Kegiatan/ }).click();
-  await expectNoHorizontalOverflow();
-  await page.getByRole('button', { name: 'Buka menu' }).click();
-  await expect(page.locator('.sidebar')).toHaveClass(/sidebar-open/);
-  await page.getByRole('button', { name: 'Rekapitulasi', exact: true }).click();
-  await expectNoHorizontalOverflow();
+  for (const width of viewportWidths) {
+    await page.setViewportSize({ width, height: 900 });
+    await expectNoHorizontalOverflow();
+
+    for (const label of navigationLabels) {
+      if (width <= 980) {
+        await page.getByRole('button', { name: 'Buka menu' }).click();
+      }
+      await page.getByRole('button', { name: label, exact: true }).click();
+      await expectNoHorizontalOverflow();
+
+      if (label === 'Daftar Kegiatan') {
+        await expect(page.getByRole('heading', { name: 'Daftar kegiatan' })).toBeVisible();
+      } else if (label === 'Database Bulanan') {
+        await expect(page.getByRole('heading', { name: 'Database bulanan' })).toBeVisible();
+      } else if (label === 'Rekapitulasi') {
+        await expect(page.getByRole('heading', { name: 'Rekapitulasi anggaran' })).toBeVisible();
+      }
+    }
+  }
 });
