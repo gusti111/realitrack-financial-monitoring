@@ -27,7 +27,7 @@ describe('workspace import validation', () => {
   it('preserves valid legacy fractional amounts and fractional physical volumes', () => {
     const legacyAmounts = freshDemoWorkspace();
     legacyAmounts.activities[0]!.items[0]!.unitPrice = 125000.5;
-    legacyAmounts.activities[0]!.monthlyRealization.atk[0] = 125000.5;
+    legacyAmounts.activities[0]!.monthlyRealization.atk![0] = 125000.5;
     legacyAmounts.activities[0]!.items[0]!.plannedVolume = 1.5;
 
     expect(isWorkspaceData(legacyAmounts)).toBe(true);
@@ -100,8 +100,8 @@ describe('workspace import validation', () => {
     expect(isWorkspaceData(budgetOverflow)).toBe(false);
 
     const realizationOverflow = freshDemoWorkspace();
-    realizationOverflow.activities[0]!.monthlyRealization.atk[0] = 5_000_000_000_000_000;
-    realizationOverflow.activities[0]!.monthlyRealization.paper[0] = 5_000_000_000_000_000;
+    realizationOverflow.activities[0]!.monthlyRealization.atk![0] = 5_000_000_000_000_000;
+    realizationOverflow.activities[0]!.monthlyRealization.paper![0] = 5_000_000_000_000_000;
     expect(isWorkspaceData(realizationOverflow)).toBe(false);
   });
 
