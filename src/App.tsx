@@ -1371,7 +1371,7 @@ function PurchaseModal({ activity, categories, purchase, restoreFocus, onClose, 
   const linkedItem = activity.items.find((item) => item.id === purchase?.budgetItemId);
   const [budgetItemId, setBudgetItemId] = useState(purchase?.budgetItemId ?? (initialItem?.categoryId === categoryId ? initialItem.id : ''));
   const [name, setName] = useState(purchase?.name ?? linkedItem?.name ?? '');
-  const [specification, setSpecification] = useState(purchase?.budgetItemId ? linkedItem?.unit ?? purchase?.specification ?? 'pcs' : purchase?.specification ?? linkedItem?.unit ?? 'pcs');
+  const [specification, setSpecification] = useState(purchase ? (purchase.budgetItemId ? linkedItem?.unit ?? purchase.specification ?? 'pcs' : purchase.specification || 'pcs') : initialItem?.unit ?? 'pcs');
   const [quantity, setQuantity] = useState(purchase?.quantity ?? 1);
   const [unitPrice, setUnitPrice] = useState(purchase?.unitPrice ?? linkedItem?.unitPrice ?? 0);
   const fallbackReportMonth = activity.reportMonth ?? new Date().getMonth();
