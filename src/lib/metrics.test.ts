@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { freshDemoWorkspace } from '../data/demo';
-import { activityMetrics, itemActualVolume, itemBudget, itemRealizedAmount, quarterTotals, workspaceMetrics } from './metrics';
+import { activityMetrics, categoryMetrics, itemActualVolume, itemBudget, itemRealizedAmount, quarterTotals, workspaceMetrics } from './metrics';
 
 describe('financial metrics', () => {
   it('calculates activity budget and monthly realization from source rows', () => {
@@ -103,7 +103,7 @@ describe('purchase-aware realization metrics', () => {
     const metrics = activityMetrics(activity);
     expect(itemActualVolume(activity, item)).toBe(2);
     expect(itemRealizedAmount(activity, item)).toBe(25_000);
-    expect(metrics.monthly[3]).toBe(25_000);
+    expect(categoryMetrics(activity).find((entry) => entry.categoryId === item.categoryId)?.monthly[3]).toBe(25_000);
     expect(metrics.realized).toBe(
       Object.values(activity.monthlyRealization).flat().reduce((sum, value) => sum + value, 0)
       - oldMonthAmount + 25_000,
