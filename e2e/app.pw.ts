@@ -30,10 +30,10 @@ test('creates an activity, adds a budget item, and saves monthly realization', a
   await expect(page.getByRole('heading', { name: 'Pengembangan Sistem Informasi' })).toBeVisible();
 
   await page.getByRole('button', { name: 'Tambah komponen' }).first().click();
-  await page.getByPlaceholder('Nama barang atau kebutuhan').fill('Kertas A4');
+  await page.getByLabel(/Nama barang \/ kebutuhan/).fill('Kertas A4');
   await page.getByLabel('Kategori belanja').selectOption('paper');
   await page.getByLabel('Volume rencana').fill('10');
-  await page.getByLabel('Satuan', { exact: true }).fill('Rim');
+  await page.getByLabel(/^Satuan/).selectOption('rim');
   await page.getByLabel('Harga satuan (Rp)').fill('75000');
   await page.getByLabel('Volume aktual').fill('2');
   await page.getByRole('button', { name: 'Simpan komponen' }).click();
