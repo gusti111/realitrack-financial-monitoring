@@ -48,6 +48,7 @@ import { isWorkspaceData, loadWorkspace, replaceWorkspace, saveWorkspace } from 
 import { parseNonNegativeNumberInput, validateActivityInput, validateBudgetItemInput } from './lib/validation';
 import { cloudEnabled, loadCloudWorkspace, saveCloudWorkspace, supabase } from './lib/supabase';
 import { AuthScreen } from './components/AuthScreen';
+import { PasswordRecoveryScreen } from './components/PasswordRecoveryScreen';
 
 const NAV_ITEMS: { key: ViewKey; label: string; icon: LucideIcon; group: string }[] = [
   { key: 'dashboard', label: 'Ringkasan', icon: LayoutDashboard, group: 'WORKSPACE' },
@@ -79,6 +80,7 @@ const defaultMonthly = (): Record<CategoryId, number[]> => Object.fromEntries(
 function App() {
   const [data, setData] = useState<WorkspaceData>(() => loadWorkspace());
   const [session, setSession] = useState<import('@supabase/supabase-js').Session | null>(null);
+  const [passwordRecovery, setPasswordRecovery] = useState(false);
   const [authChecked, setAuthChecked] = useState(!cloudEnabled);
   const [cloudReady, setCloudReady] = useState(!cloudEnabled);
   const [cloudOwnerId, setCloudOwnerId] = useState<string | null>(null);
@@ -86,6 +88,8 @@ function App() {
   const [cloudError, setCloudError] = useState('');
   const [syncStatus, setSyncStatus] = useState<'local' | 'loading' | 'saving' | 'saved' | 'error'>('local');
   const cloudSaveQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const cloudSaveTimerRef = useRef<number | null>(null);
+  const skipNextCloudSaveRef = useRef(false);
   const [view, setView] = useState<ViewKey>('dashboard');
   const [selectedActivityId, setSelectedActivityId] = useState<string>(() => data.activities[0]?.id ?? '');
   const [dashboardYear, setDashboardYear] = useState<number>(() => data.activities[0]?.fiscalYear ?? new Date().getFullYear());
@@ -106,7 +110,9 @@ function App() {
   useEffect(() => {
     if (!cloudEnabled || !supabase) return;
     let active = true;
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (event === 'PASSWORD_RECOVERY') setPasswordRecovery(true);
+      if (event === 'SIGNED_OUT') setPasswordRecovery(false);
       setSession(nextSession);
       setAuthChecked(true);
     });
@@ -152,10 +158,15 @@ function App() {
 
   useEffect(() => {
     if (cloudEnabled) {
+      if (skipNextCloudSaveRef.current) {
+        skipNextCloudSaveRef.current = false;
+        return;
+      }
       const userId = session?.user.id;
       if (!userId || !cloudReady || cloudOwnerId !== userId) return;
       let active = true;
       const timer = window.setTimeout(() => {
+        cloudSaveTimerRef.current = null;
         setSyncStatus('saving');
         const request = cloudSaveQueueRef.current
           .catch(() => undefined)
@@ -171,9 +182,11 @@ function App() {
           setCloudError(error instanceof Error ? error.message : 'Perubahan belum berhasil disinkronkan.');
         });
       }, 700);
+      cloudSaveTimerRef.current = timer;
       return () => {
         active = false;
         window.clearTimeout(timer);
+        if (cloudSaveTimerRef.current === timer) cloudSaveTimerRef.current = null;
       };
     }
     if (!saveWorkspace(data)) {
@@ -369,12 +382,43 @@ function App() {
       if (!isWorkspaceData(parsed)) {
         throw new Error('File tidak valid atau tidak sesuai dengan format RealiTrack.');
       }
-      if (!cloudEnabled) replaceWorkspace(parsed);
+      if (cloudEnabled) {
+        const userId = session?.user.id;
+        if (!userId || !cloudReady || cloudOwnerId !== userId) {
+          throw new Error('Workspace belum siap. Tunggu hingga sinkronisasi selesai, lalu ulangi impor.');
+        }
+
+        if (cloudSaveTimerRef.current !== null) {
+          window.clearTimeout(cloudSaveTimerRef.current);
+          cloudSaveTimerRef.current = null;
+        }
+
+        setSyncStatus('saving');
+        const saveRequest = cloudSaveQueueRef.current
+          .catch(() => undefined)
+          .then(() => saveCloudWorkspace(userId, parsed));
+        cloudSaveQueueRef.current = saveRequest;
+        try {
+          await saveRequest;
+          setCloudError('');
+          setSyncStatus('saved');
+        } catch (error) {
+          setSyncStatus('error');
+          setCloudError(error instanceof Error ? error.message : 'Impor belum berhasil disimpan ke cloud.');
+          throw error;
+        }
+        skipNextCloudSaveRef.current = true;
+      } else {
+        replaceWorkspace(parsed);
+      }
+
       const nextData = parsed;
       setData(nextData);
       setSelectedActivityId(nextData.activities[0]?.id ?? '');
       setDashboardYear(nextData.activities[0]?.fiscalYear ?? new Date().getFullYear());
-      notify('Data workspace berhasil dipulihkan.');
+      notify(cloudEnabled
+        ? 'Data workspace berhasil dipulihkan dan tersimpan ke cloud.'
+        : 'Data workspace berhasil dipulihkan pada browser ini.');
     } catch (error) {
       notify(error instanceof Error ? error.message : 'File tidak dapat dibaca.');
     } finally {
@@ -395,6 +439,9 @@ function App() {
 
   if (cloudEnabled && !authChecked) return <CloudLoadingScreen message="Memeriksa sesi akun..." />;
   if (cloudEnabled && authChecked && !session) return <AuthScreen />;
+  if (cloudEnabled && passwordRecovery && session) {
+    return <PasswordRecoveryScreen onComplete={() => setPasswordRecovery(false)} />;
+  }
   if (cloudEnabled && session && (!cloudReady || cloudOwnerId !== session.user.id)) {
     return <CloudLoadingScreen
       message={cloudError || 'Mengambil data workspace dari database...'}
