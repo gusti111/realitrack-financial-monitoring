@@ -1,31 +1,41 @@
-# RealiTrack — Free Build Workflow
+# RealiTrack — Current Build and Release Workflow
 
-This repository uses a no-paid-builder workflow.
-
-## Publish the application source
-
-1. Download and extract the supplied RealiTrack source ZIP.
-2. Run `PUBLISH_TO_GITHUB.bat` from the extracted archive root on Windows.
-3. The helper clones this repository, copies the application files into the repository root, commits, and pushes to `main`.
-4. GitHub Actions then runs typecheck, unit tests, and the production build.
-
-Requirements: Git for Windows and a signed-in Git Credential Manager session. Never paste a GitHub token or password into chat.
+RealiTrack is now a React + TypeScript application with Supabase cloud persistence, GitHub Actions quality checks, and GitHub Pages deployment.
 
 ## Run locally
 
+Requirements: Node.js 20.19+ or 22.12+, npm, and Git.
+
 ```bash
+git clone https://github.com/gusti111/realitrack-financial-monitoring.git
+cd realitrack-financial-monitoring
 npm install
 npm run dev
 ```
 
-## Free CI
+The default local URL is usually `http://localhost:5173`.
 
-GitHub Free personal accounts include a monthly Actions allowance for private repositories. Usage beyond the included amount can be billed; review the account's billing and Actions usage before enabling high-frequency workflows.
+## Verify changes
 
-## Optional preview hosting
+```bash
+npm run typecheck
+npm test
+npm run build
+npm run build:demo
+npx playwright install chromium
+npm run test:e2e
+```
 
-Vercel Hobby is listed at $0/month and is intended for personal, non-commercial use. It can be suitable for a portfolio demo, subject to its current usage limits and terms. Do not use a Hobby deployment as an operational government or commercial financial system.
+GitHub Actions runs dependency audit, typecheck, unit tests, cloud and demo production builds, and Chromium browser tests. A successful push to `main` deploys the exact tested cloud artifact to GitHub Pages.
 
-## Current status
+## Hosting and account setup
 
-The CI workflow and this guide are committed. The application source still needs to be pushed from the supplied archive using the helper script. The project remains a local-first prototype with simulated data and no production backend or authentication.
+- Production app: `https://gusti111.github.io/realitrack-financial-monitoring/`
+- GitHub Pages must use **Settings → Pages → Build and deployment → Source → GitHub Actions**. The generated branch/Jekyll workflow was still running during the last audit; switch the source so it cannot compete with the verified Vite artifact.
+- Supabase Auth redirect sync requires the GitHub secret `SUPABASE_ACCESS_TOKEN` with **Auth Config — Read-write** and **Project Settings — Read-write**. The latest verified run returned HTTP 403 for `auth_config_write`; email verification and recovery must be tested after the secret is corrected.
+
+Never put a Supabase secret/service-role key or GitHub token in frontend code, repository files, or chat. Only the Supabase publishable key belongs in the browser bundle.
+
+## Project status
+
+The product is a portfolio-stage prototype. Use simulated or non-confidential data only. It is not yet suitable for confidential financial records or institutional production workflows. Before operational use, complete real-account authentication and RLS tests, institutional formula review, server-side validation review, backup/recovery planning, and a security/operational acceptance review.
