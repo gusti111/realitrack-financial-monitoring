@@ -19,6 +19,12 @@ export interface BudgetItem {
   plannedVolume: number;
   unitPrice: number;
   actualVolume: number;
+  itemCode?: string;
+  productType?: string;
+  brand?: string;
+  model?: string;
+  specifications?: string;
+  technicalNotes?: string;
 }
 
 export interface Activity {
