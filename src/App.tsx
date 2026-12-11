@@ -733,7 +733,7 @@ function App() {
             <div className="breadcrumb"><span>Workspace</span><ChevronRight size={14} /><strong>{page.title}</strong></div>
           </div>
           <div className="topbar-actions">
-            {view !== 'dashboard' && view !== 'settings' && (
+            {view !== 'dashboard' && view !== 'settings' && view !== 'logs' && (
               <label className="activity-select-wrap">
                 <BriefcaseBusiness size={15} />
                 <select aria-label="Pilih kegiatan aktif" value={selectedActivity?.id ?? ''} onChange={(event) => setSelectedActivityId(event.target.value)}>
@@ -757,7 +757,11 @@ function App() {
             </div>
             <div className="heading-actions">
               {view === 'activities' && <button className="button-primary" onClick={() => openModal({ type: 'activity' })}><Plus size={16} /> Tambah kegiatan</button>}
-              {view === 'expenses' && selectedActivity && <button className="button-primary" onClick={() => openModal({ type: 'item' })}><Plus size={16} /> Tambah komponen</button>}
+              {view === 'expenses' && selectedActivity && <>
+                <button className="button-secondary" onClick={() => openModal({ type: 'category' })}><Tags size={15} /> Kelola kategori</button>
+                <button className="button-primary" onClick={() => openModal({ type: 'item' })}><Plus size={16} /> Tambah komponen</button>
+              </>}
+              {view === 'purchases' && selectedActivity && <button className="button-primary" onClick={() => openModal({ type: 'purchase' })}><Plus size={16} /> Catat pembelian</button>}
               {view === 'dashboard' && (
                 <>
                   <label className="activity-select-wrap dashboard-year-filter">
@@ -785,13 +789,15 @@ function App() {
             />
           )}
           {view === 'realization' && selectedActivity && selectedMetrics && (
-            <RealizationView activity={selectedActivity} onEdit={(item) => openModal({ type: 'physical', item })} />
+            <RealizationView activity={selectedActivity} categories={categories} onEdit={(item) => openModal({ type: 'physical', item })} />
           )}
           {view === 'expenses' && selectedActivity && (
-            <ExpensesView activity={selectedActivity} onAdd={() => openModal({ type: 'item' })} onEdit={(item) => openModal({ type: 'item', item })} onDelete={handleDeleteItem} />
+            <ExpensesView activity={selectedActivity} categories={categories} onAdd={() => openModal({ type: 'item' })} onEdit={(item) => openModal({ type: 'item', item })} onDelete={handleDeleteItem} onManageCategory={(category) => openModal({ type: 'category', category })} onDeleteCategory={handleDeleteCategory} />
           )}
-          {view === 'monthly' && selectedActivity && <MonthlyView activity={selectedActivity} onChange={handleMonthlyChange} />}
-          {view === 'reports' && selectedActivity && <ReportsView activity={selectedActivity} />}
+          {view === 'purchases' && selectedActivity && <PurchasesView activity={selectedActivity} categories={categories} onAdd={() => openModal({ type: 'purchase' })} onEdit={(purchase) => openModal({ type: 'purchase', purchase })} onDelete={handleDeletePurchase} />}
+          {view === 'monthly' && selectedActivity && <MonthlyView activity={selectedActivity} categories={categories} onChange={handleMonthlyChange} />}
+          {view === 'reports' && selectedActivity && <ReportsView activity={selectedActivity} categories={categories} />}
+          {view === 'logs' && <ActivityLogView logs={data.logs ?? []} />}
           {view === 'settings' && (
             <SettingsView
               activityCount={data.activities.length}
@@ -800,6 +806,7 @@ function App() {
               onTheme={() => setDarkMode((current) => !current)}
               onExportJson={handleExportJson}
               onExportCsv={handleExportCsv}
+              onExportExcel={handleExportExcel}
               onImport={() => importRef.current?.click()}
               onReset={handleResetDemo}
               storageMode={cloudEnabled ? 'Supabase Cloud' : 'Penyimpanan lokal'}
@@ -823,7 +830,9 @@ function App() {
           onSave={handleSaveActivity}
         />
       )}
-      {modal?.type === 'item' && selectedActivity && <BudgetItemModal item={modal.item} restoreFocus={modalOpenerRef.current} onClose={() => setModal(null)} onSave={(values) => handleSaveItem(values, modal.item?.id)} />}
+      {modal?.type === 'item' && selectedActivity && <BudgetItemModal item={modal.item} categories={categories} restoreFocus={modalOpenerRef.current} onClose={() => setModal(null)} onSave={(values) => handleSaveItem(values, modal.item?.id)} />}
+      {modal?.type === 'purchase' && selectedActivity && <PurchaseModal activity={selectedActivity} categories={categories} purchase={modal.purchase} restoreFocus={modalOpenerRef.current} onClose={() => setModal(null)} onSave={(values) => handleSavePurchase(values, modal.purchase?.id)} />}
+      {modal?.type === 'category' && <CategoryModal categories={categories} category={modal.category} restoreFocus={modalOpenerRef.current} onClose={() => setModal(null)} onSave={(values) => handleSaveCategory(values, modal.category?.id)} />}
       {modal?.type === 'physical' && <PhysicalModal item={modal.item} restoreFocus={modalOpenerRef.current} onClose={() => setModal(null)} onSave={(value) => handleSavePhysical(modal.item.id, value)} />}
       {cloudError && cloudReady && <div className="cloud-error-banner" role="alert">
         <span>{cloudError}</span>
