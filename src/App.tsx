@@ -135,6 +135,7 @@ function App() {
     if (!cloudEnabled) return;
     const userId = session?.user.id;
     if (!authChecked || !userId) {
+      cloudSaveGenerationRef.current += 1;
       cloudRevisionRef.current = null;
       setCloudReady(false);
       setCloudOwnerId(null);
