@@ -91,6 +91,7 @@ function App() {
   const cloudSaveQueueRef = useRef<Promise<void>>(Promise.resolve());
   const cloudSaveTimerRef = useRef<number | null>(null);
   const cloudRevisionRef = useRef<{ userId: string; revision: number | null } | null>(null);
+  const cloudSaveGenerationRef = useRef(0);
   const skipNextCloudSaveRef = useRef(false);
   const [view, setView] = useState<ViewKey>('dashboard');
   const [selectedActivityId, setSelectedActivityId] = useState<string>(() => data.activities[0]?.id ?? '');
@@ -140,6 +141,7 @@ function App() {
       return;
     }
     let active = true;
+    cloudSaveGenerationRef.current += 1;
     cloudRevisionRef.current = null;
     setCloudReady(false);
     setSyncStatus('loading');
@@ -171,12 +173,16 @@ function App() {
       const userId = session?.user.id;
       if (!userId || !cloudReady || cloudOwnerId !== userId) return;
       let active = true;
+      const saveGeneration = cloudSaveGenerationRef.current;
       const timer = window.setTimeout(() => {
         cloudSaveTimerRef.current = null;
         setSyncStatus('saving');
         const request = cloudSaveQueueRef.current
           .catch(() => undefined)
           .then(async () => {
+            if (cloudSaveGenerationRef.current !== saveGeneration) {
+              throw new Error('Penyimpanan dibatalkan karena workspace sedang dimuat ulang.');
+            }
             const expectedRevision = cloudRevisionRef.current?.userId === userId
               ? cloudRevisionRef.current.revision
               : null;
@@ -407,9 +413,13 @@ function App() {
         }
 
         setSyncStatus('saving');
+        const saveGeneration = cloudSaveGenerationRef.current;
         const saveRequest = cloudSaveQueueRef.current
           .catch(() => undefined)
           .then(async () => {
+            if (cloudSaveGenerationRef.current !== saveGeneration) {
+              throw new Error('Impor dibatalkan karena workspace sedang dimuat ulang.');
+            }
             const expectedRevision = cloudRevisionRef.current?.userId === userId
               ? cloudRevisionRef.current.revision
               : null;
