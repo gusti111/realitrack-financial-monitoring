@@ -49,6 +49,11 @@ describe('budget item input validation', () => {
     })).toContain('Perbandingan volume');
   });
 
+  it('rejects fractional rupiah amounts and fractional component budgets', () => {
+    expect(validateBudgetItemInput({ ...validItem, unitPrice: 125000.5 })).toContain('rupiah bulat');
+    expect(validateBudgetItemInput({ ...validItem, plannedVolume: 1.5, unitPrice: 1001 })).toContain('rupiah bulat');
+  });
+
   it('rejects non-finite inputs and multiplication overflow', () => {
     expect(validateBudgetItemInput({ ...validItem, unitPrice: Number.POSITIVE_INFINITY })).toContain('Harga satuan');
     expect(validateBudgetItemInput({ ...validItem, plannedVolume: 1e12, unitPrice: 1e12 })).toContain('melebihi batas');
@@ -61,8 +66,9 @@ describe('monthly numeric input', () => {
     expect(parseNonNegativeNumberInput('125000')).toBe(125000);
   });
 
-  it('rejects negative, non-finite, and unsafe values', () => {
+  it('rejects negative, fractional, non-finite, and unsafe values', () => {
     expect(parseNonNegativeNumberInput('-1')).toBeNull();
+    expect(parseNonNegativeNumberInput('12.5')).toBeNull();
     expect(parseNonNegativeNumberInput('Infinity')).toBeNull();
     expect(parseNonNegativeNumberInput('1e30')).toBeNull();
   });
