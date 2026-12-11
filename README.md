@@ -1,139 +1,278 @@
+<div align="center">
+
 # RealiTrack
 
-**Budget & Activity Realization Monitoring**
+### Budget & Activity Realization Monitoring
 
-RealiTrack is a responsive web application prototype for tracking activity budgets, physical progress, monthly financial realization, and periodic summaries. It is designed as a portfolio project with a typed domain model and a modular frontend architecture.
+A focused workspace for monitoring activity budgets, financial realization, and physical progress.
 
-> **Current release: v1.2.1.** RealiTrack is preconfigured to connect to its Supabase Auth + PostgreSQL project by default. A separate demo build remains available for tests. Sample figures are illustrative, not official financial data. This is a portfolio-stage application, not an approved government financial system.
+[![Quality Gate](https://github.com/gusti111/realitrack-financial-monitoring/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/gusti111/realitrack-financial-monitoring/actions/workflows/ci.yml)
+![React](https://img.shields.io/badge/React-19-20232A?logo=react)
+![TypeScript](https://img.shields.io/badge/TypeScript-7-3178C6?logo=typescript&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white)
+![Supabase](https://img.shields.io/badge/Backend-Supabase-3FCF8E?logo=supabase&logoColor=white)
 
-## Technology stack
+**Current release: v1.2.1** · Portfolio-stage application · Responsive web interface
 
-- **React 19** — component-based user interface.
-- **TypeScript 7** — typed domain models and safer application logic.
-- **Vite 8** — development server and production bundler.
-- **Lucide React** — consistent interface iconography.
-- **CSS** — custom design tokens, responsive layout, and light/dark themes.
-- **Supabase** — email/password authentication and PostgreSQL workspace persistence with Row Level Security (RLS).
-- **Vitest** — tests for core financial calculations and storage validation.
+</div>
 
-## Features
+---
 
-- Dashboard with budget, realization, remaining balance, and physical progress indicators.
-- Activity management with create, edit, and delete actions; program, funding source, fiscal year, unit, and status metadata.
-- Dashboard year filter so data from different budget years is not combined in one summary.
-- Budget components grouped by spending category.
-- Physical realization tracking by planned and actual volume.
-- Monthly financial realization input by category.
-- Quarter, semester, and annual summaries.
-- CSV export for spreadsheet workflows.
-- JSON backup and restore with data validation.
-- Responsive desktop, tablet, and mobile layouts.
-- Light and dark display themes.
-- Demo workspace with clearly identified simulated records.
-- Account sign-in and account-isolated cloud workspace.
-- Automatic cloud save with a visible synchronization state.
-- JSON export/import for workspace backup and migration.
+## Overview
 
-## Design system and handoff
+RealiTrack brings activity planning and realization monitoring into one structured interface. It helps users organize budget components, record monthly financial realization, follow physical progress, and review periodic summaries without mixing financial and physical indicators.
 
-- [DESIGN_SYSTEM.md](DESIGN_SYSTEM.md) — visual tokens, responsive rules, component behavior, and accessibility guidance.
-- [GITHUB_SETUP.md](GITHUB_SETUP.md) — repository workflow and branch conventions.
-- [FREE_BUILD_WORKFLOW.md](FREE_BUILD_WORKFLOW.md) — free local development and GitHub Actions workflow.
-- [LINKEDIN_PROJECT_ENTRY.md](LINKEDIN_PROJECT_ENTRY.md) — draft project description and skills for LinkedIn.
+The project is built with React and TypeScript, with a Supabase-backed account workspace and a separate demo mode for isolated development and browser testing.
 
-## Getting started
+> **Project status:** RealiTrack is a portfolio and development project. Demonstration figures are simulated. It is not an approved government, accounting, or institutional financial system and must not be used to process confidential operational data.
 
-Requirements: Node.js 20.19+ or 22.12+ and npm.
+## Product capabilities
 
-The repository is preconfigured for the connected RealiTrack Supabase project. No manual environment-variable setup is needed:
+| Area | What it provides |
+| --- | --- |
+| **Dashboard** | Budget overview, financial realization, remaining balance, absorption, and physical progress indicators. |
+| **Activity management** | Create, edit, and remove activities with fiscal year, program, funding source, work unit, and status information. |
+| **Budget components** | Organize planned items and costs by spending category. |
+| **Physical realization** | Track planned and actual volumes for each budget component. |
+| **Monthly realization** | Record financial realization by spending category and month. |
+| **Periodic reports** | Review quarterly, semester, and annual summaries. |
+| **Data portability** | Export CSV reports and create or restore validated JSON workspace backups. |
+| **Workspace preferences** | Use responsive layouts and switch between light and dark themes. |
+| **Cloud workspace** | Sign in with email and password, then synchronize a personal workspace to Supabase. |
+
+## Technology
+
+| Layer | Technology | Responsibility |
+| --- | --- | --- |
+| UI | React 19 | Component-based application interface. |
+| Language | TypeScript 7 | Typed domain models and application logic. |
+| Tooling | Vite 8 | Local development and production builds. |
+| Styling | Custom CSS | Design tokens, responsive layouts, and display themes. |
+| Icons | Lucide React | Consistent interface iconography. |
+| Authentication | Supabase Auth | Email/password account access. |
+| Database | Supabase PostgreSQL | Persist each signed-in user's workspace. |
+| Access control | PostgreSQL Row Level Security | Restrict workspace records by authenticated user ID. |
+| Unit testing | Vitest | Validate calculation, storage, and input logic. |
+| Browser testing | Playwright | Run end-to-end smoke tests in Chromium. |
+| CI | GitHub Actions | Run audit, typecheck, tests, and production builds. |
+
+## Architecture
+
+The application is a client-side React application. In cloud mode, Supabase Auth provides the session and the Supabase Data API reads or updates the signed-in user's workspace. PostgreSQL Row Level Security enforces row ownership.
+
+```mermaid
+flowchart TB
+    U[User] --> APP[RealiTrack React application]
+    APP --> AUTH[Supabase Auth]
+    AUTH --> SESSION[Authenticated session]
+    SESSION --> API[Supabase Data API]
+    API --> RLS{PostgreSQL RLS}
+    RLS --> DB[(public.workspaces)]
+    APP --> LOCAL[Local demo workspace]
+    APP --> BACKUP[CSV and JSON tools]
+```
+
+### Cloud data model
+
+The current cloud model uses one row per authenticated user:
+
+| Column | Type | Purpose |
+| --- | --- | --- |
+| `user_id` | `uuid` | Primary key linked to `auth.users.id`. |
+| `data` | `jsonb` | Workspace object containing the activity collection. |
+| `updated_at` | `timestamptz` | Timestamp of the most recent saved update. |
+
+Three RLS policies control **SELECT**, **INSERT**, and **UPDATE**. Each policy checks that the row's `user_id` matches `auth.uid()`. Anonymous access to the table is not granted.
+
+Cloud persistence is currently **personal and account-scoped**. It is not a shared organization workspace.
+
+## Quick start
+
+### Requirements
+
+- Node.js **20.19+** or **22.12+**
+- npm
+- Git
+
+### Run locally
+
+The repository already includes the public Supabase project URL and publishable key as frontend configuration. A local environment file is not required for the default project.
 
 ```bash
+git clone https://github.com/gusti111/realitrack-financial-monitoring.git
+cd realitrack-financial-monitoring
 npm install
 npm run dev
 ```
 
-Open the local URL printed by Vite (usually `http://localhost:5173`). The sign-in screen connects to Supabase automatically. Before registering the first account, configure the local URL under **Authentication → URL Configuration** as described in [SUPABASE_SETUP.md](SUPABASE_SETUP.md).
+Open the local address printed by Vite. The default development address is usually:
 
-To override the connected project, copy `.env.example` to `.env.local` and replace the public URL and publishable key. `npm run build:demo` creates a local demo-mode bundle for browser testing.
+`http://localhost:5173`
 
-## Quality checks
+The application opens its account screen in cloud mode. Email verification and redirect behavior depend on the Supabase Auth URL configuration. The repository includes a GitHub Actions workflow for applying the Site URL and allowed redirect list from `supabase/config.toml`.
+
+### Configure Supabase Auth URLs
+
+The checked-in development configuration currently uses:
+
+| Setting | Value |
+| --- | --- |
+| Site URL | `http://localhost:5173` |
+| Allowed redirect URL | `http://localhost:5173/**` |
+
+To synchronize these values with the hosted Supabase project, the repository secret `SUPABASE_ACCESS_TOKEN` must contain a scoped Supabase token with **Auth Config — Read-write** and **Project Settings — Read-write** access for this project. The workflow applies only the Auth URL fields and verifies the result. A successful workflow run is required before treating the hosted redirect configuration as synchronized.
+
+Never paste an access token into source code, a committed file, or a public issue. See [SUPABASE_SETUP.md](SUPABASE_SETUP.md) for the setup notes.
+
+### Optional: use another Supabase project
+
+Copy `.env.example` to `.env.local` and provide the target project's URL and publishable key:
+
+```env
+VITE_SUPABASE_URL=https://your-project-ref.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_your_public_key
+```
+
+Restart the Vite development server after changing environment values. Only publishable keys belong in browser configuration. **Never place a Supabase secret or service-role key in a `VITE_*` variable.**
+
+## Demo mode
+
+A separate demo build is available for local demonstrations and automated browser tests. It uses the tracked `.env.demo` configuration and does not use the connected cloud workspace.
+
+```bash
+npm run build:demo
+npm run preview
+```
+
+The demo dataset is illustrative. Do not interpret sample budgets or realization values as actual institutional records.
+
+## Quality assurance
+
+Run the core checks locally:
 
 ```bash
 npm run typecheck
 npm test
 npm run build
+```
+
+Run the browser suite against the demo build:
+
+```bash
 npm run build:demo
+npx playwright install chromium
 npm run test:e2e
 ```
 
-Every push runs the cloud-connected production build and a separate demo-mode Chromium test build.
+The **RealiTrack Quality Gate** runs on pushes and pull requests targeting `main`. It performs:
 
-## Project structure
+1. Supabase configuration validation.
+2. Dependency installation and `npm audit --audit-level=high`.
+3. TypeScript type checking and the Vitest unit test suite.
+4. A cloud-connected production build.
+5. A separate demo build followed by Playwright Chromium smoke tests.
+
+The cloud-connected production build is uploaded as a GitHub Actions artifact and retained for seven days.
+
+## Calculation model
+
+The current dashboard uses straightforward monitoring calculations:
+
+| Indicator | Calculation |
+| --- | --- |
+| Component budget | Planned volume × unit price |
+| Financial realization | Sum of monthly financial entries within a category |
+| Remaining budget | Total component budget − financial realization |
+| Financial absorption | Financial realization ÷ total budget × 100 |
+| Physical progress | Average of each component's actual-volume percentage |
+| Quarterly / semester totals | Sum of the monthly records in the selected period |
+
+Financial realization and physical progress are recorded separately. The physical progress indicator is a simple average, not a weighted or institutionally approved performance measure. Formula definitions and report formats must be reviewed with the intended organization before any operational adoption.
+
+## Security and current limitations
+
+RealiTrack includes a foundation for authenticated, account-isolated cloud persistence. It does not yet implement the controls expected of an institutional financial system.
+
+| Capability | Current status |
+| --- | --- |
+| Email/password authentication | Implemented in the application |
+| Per-user cloud workspace | Implemented |
+| Row Level Security | Enabled for workspace ownership |
+| Shared team workspace | Not implemented |
+| Institutional roles and permissions | Not implemented |
+| Invitations and approval workflow | Not implemented |
+| Action-level financial audit trail | Not implemented |
+| Conflict resolution for simultaneous edits | Not implemented; cloud saves are last-write-wins |
+| Production security and operational review | Still required |
+
+Before operational use, the system would need a reviewed authorization model, server-side audit logging, approval controls, robust concurrency handling, backup and recovery procedures, monitoring, and formal review of financial formulas and reporting requirements.
+
+For development and portfolio demonstrations:
+
+- Use simulated or non-confidential information.
+- Export JSON backups regularly, especially before switching devices or clearing browser data.
+- Do not edit the same account simultaneously from multiple devices; the current cloud model does not resolve concurrent changes.
+- Review current Supabase plan limits and service policies before relying on hosted availability.
+
+## Repository guide
 
 ```text
-realitrack/
+realitrack-financial-monitoring/
+├── .github/
+│   └── workflows/
+│       ├── ci.yml
+│       └── supabase-auth-config.yml
+├── e2e/
+│   └── app.pw.ts
+├── supabase/
+│   ├── config.toml
+│   └── schema.sql
+├── src/
+│   ├── components/
+│   │   └── AuthScreen.tsx
+│   ├── data/
+│   │   └── demo.ts
+│   ├── lib/
+│   │   ├── csv.ts
+│   │   ├── format.ts
+│   │   ├── metrics.ts
+│   │   ├── storage.ts
+│   │   ├── supabase.ts
+│   │   └── validation.ts
+│   ├── App.tsx
+│   ├── main.tsx
+│   ├── styles.css
+│   └── types.ts
 ├── index.html
 ├── package.json
-├── tsconfig.json
-├── tsconfig.app.json
-├── tsconfig.node.json
-├── vite.config.ts
-├── supabase/
-│   └── schema.sql
-├── .env.example
-├── .env.demo
-├── SUPABASE_SETUP.md
-└── src/
-    ├── App.tsx
-    ├── main.tsx
-    ├── styles.css
-    ├── vite-env.d.ts
-    ├── types.ts
-    ├── data/
-    │   └── demo.ts
-    └── lib/
-        ├── supabase.ts
-        ├── format.ts
-        ├── metrics.ts
-        ├── storage.test.ts
-        └── storage.ts
+└── README.md
 ```
 
-## Calculation rules
+## Project documentation
 
-- **Component budget:** planned volume × unit price.
-- **Financial realization:** sum of monthly financial entries within a category.
-- **Remaining budget:** component budget − financial realization.
-- **Financial absorption:** financial realization ÷ total budget × 100.
-- **Physical progress:** average of each budget component’s actual-volume percentage. This is a simple dashboard indicator; it is not a weighted, agency-approved performance measure.
-- **Quarter and semester reports:** sums of the corresponding monthly records.
+- [Design system](DESIGN_SYSTEM.md) — visual tokens, responsive rules, components, and accessibility guidance.
+- [Supabase setup](SUPABASE_SETUP.md) — cloud configuration, authentication, and data notes.
+- [GitHub setup](GITHUB_SETUP.md) — repository workflow and branch conventions.
+- [Free build workflow](FREE_BUILD_WORKFLOW.md) — local development and GitHub Actions workflow.
+- [LinkedIn project entry](LINKEDIN_PROJECT_ENTRY.md) — project description and skills summary.
 
-Monthly financial records are maintained separately from physical volume. This avoids assuming that physical progress and financial absorption always move at the same rate.
+## Origin and attribution
 
-## Data and security boundaries
+RealiTrack is a substantial React and TypeScript redevelopment of a supplied budget-monitoring prototype and its original project concept. The earlier reference project is [WEB-Realisasi_Keuangan](https://github.com/Apriyandi04/WEB-Realisasi_Keuangan). Retain appropriate acknowledgement and obtain any required permission when reusing inherited materials or presenting the work publicly.
 
-Cloud mode uses Supabase email/password authentication, an account-scoped PostgreSQL workspace row, and RLS policies that restrict each signed-in user to their own workspace. The browser bundle contains only the Supabase publishable key; never place a service-role key in a `VITE_*` variable.
+## Portfolio positioning
 
-Still required before any operational/production use:
+This project demonstrates practical work with React, TypeScript, Supabase Auth, PostgreSQL, Row Level Security, data modeling, responsive interface design, financial calculations, CSV export, JSON validation, and automated testing.
 
-1. Role-based access for administrators, operators, reviewers, and read-only users.
-2. Server-side, action-level audit trail and approval workflow for financial changes.
-3. Stronger database-side schema constraints and conflict handling for simultaneous edits.
-4. Automated integration tests against an isolated Supabase project, backups, and monitoring.
-5. Security review and formal approval of financial formulas and report formats with the intended organization.
+The implementation emphasizes transparent scope and testable foundations. Features that are not yet available—such as institutional RBAC, shared workspaces, approval flows, and action-level audit trails—are intentionally identified rather than presented as completed capabilities.
 
-Cloud persistence is per account, not a shared team workspace. RLS isolates users; it does not yet define institutional roles.
+---
 
-## Portfolio and attribution note
+<div align="center">
 
-This release is a substantial rewrite of the supplied HTML/CSS/JavaScript prototype, with a new React/TypeScript frontend, domain model, calculation layer, responsive design, and project documentation. Before publishing it as a public portfolio project, confirm permission to reuse the original project's concept or inherited material, and acknowledge previous contributors where appropriate. Do not present simulated figures as operational or government data.
+**RealiTrack**  
+*Structured monitoring. Clearer realization. Better visibility.*
 
-## Role positioning
+[Repository](https://github.com/gusti111/realitrack-financial-monitoring) · [Issues](https://github.com/gusti111/realitrack-financial-monitoring/issues) · [Actions](https://github.com/gusti111/realitrack-financial-monitoring/actions)
 
-This project demonstrates React, TypeScript, Supabase Auth, PostgreSQL, Row Level Security, data modeling, responsive UI, financial calculations, CSV handling, JSON validation, and testable domain logic. The cloud backend is a portfolio-stage implementation; institutional RBAC, approval flow, and action-level audit trail remain out of scope for this release.
-
-## Automated quality checks
-
-Every push to a branch and every pull request targeting `main` runs the RealiTrack Quality Gate. The workflow checks TypeScript, executes the Vitest suite, runs an npm dependency audit for high-severity findings, creates a cloud-connected production build, and then executes Chromium tests against an isolated demo-mode build. Production bundles are retained as GitHub Actions artifacts for seven days.
-
-The cloud-connected application synchronizes authenticated records to Supabase. Export a JSON backup regularly before clearing browser data or changing devices.
+</div>
