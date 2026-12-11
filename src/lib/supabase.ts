@@ -31,7 +31,7 @@ export async function loadCloudWorkspace(userId: string): Promise<WorkspaceData>
 
   if (error) {
     throw new Error(
-      error.code === '42P01'
+      (error.code === '42P01' || error.code === 'PGRST205')
         ? 'Tabel workspaces belum tersedia. Jalankan supabase/schema.sql pada SQL Editor Supabase.'
         : `Data cloud tidak dapat dibaca: ${error.message}`,
     );
