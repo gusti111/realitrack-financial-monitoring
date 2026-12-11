@@ -9,11 +9,42 @@ vi.mock('@supabase/supabase-js', () => ({
   createClient: vi.fn(() => ({ from: mockFrom })),
 }));
 
-import { saveCloudWorkspace } from './supabase';
+import { loadCloudWorkspace, saveCloudWorkspace } from './supabase';
 
 describe('version-checked cloud workspace persistence', () => {
   beforeEach(() => {
     mockFrom.mockReset();
+  });
+
+  it('loads a complete workspace together with its current revision', async () => {
+    const workspace = freshDemoWorkspace();
+    const query = {
+      eq: vi.fn().mockReturnThis(),
+      maybeSingle: vi.fn().mockResolvedValue({
+        data: { data: workspace, revision: 12 },
+        error: null,
+      }),
+    };
+    const select = vi.fn().mockReturnValue(query);
+    mockFrom.mockReturnValue({ select });
+
+    const snapshot = await loadCloudWorkspace('user-1');
+
+    expect(select).toHaveBeenCalledWith('data, revision');
+    expect(query.eq).toHaveBeenCalledWith('user_id', 'user-1');
+    expect(snapshot).toEqual({ data: workspace, revision: 12 });
+  });
+
+  it('starts a new cloud workspace at revision null when no row exists', async () => {
+    const query = {
+      eq: vi.fn().mockReturnThis(),
+      maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
+    };
+    mockFrom.mockReturnValue({ select: vi.fn().mockReturnValue(query) });
+
+    const snapshot = await loadCloudWorkspace('user-1');
+
+    expect(snapshot).toEqual({ data: { activities: [] }, revision: null });
   });
 
   it('creates a workspace with revision 1 when no cloud row exists', async () => {
