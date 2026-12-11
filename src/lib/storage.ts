@@ -1,15 +1,21 @@
-import { CATEGORY_OPTIONS, type Activity, type ActivityStatus, type BudgetItem, type CategoryId, type WorkspaceData } from '../types';
+import { CATEGORY_OPTIONS, type Activity, type ActivityStatus, type BudgetCategory, type BudgetItem, type PurchaseRecord, type WorkspaceData } from '../types';
 import { freshDemoWorkspace } from '../data/demo';
 
 const STORAGE_KEY = 'realitrack.workspace.v1';
 const ACTIVITY_STATUSES: ActivityStatus[] = ['Berjalan', 'Selesai', 'Draf'];
-const CATEGORY_IDS = CATEGORY_OPTIONS.map(({ id }) => id);
 const MAX_ACTIVITIES = 500;
 const MAX_ITEMS_PER_ACTIVITY = 1_000;
+const MAX_PURCHASES_PER_ACTIVITY = 5_000;
+const MAX_CATEGORIES = 50;
+const MAX_LOGS = 1_000;
 const MAX_WORKSPACE_BYTES = 5 * 1024 * 1024;
 
 export function isLocalDemoStorage(storageMode: string): boolean {
   return storageMode === 'Penyimpanan lokal';
+}
+
+export function getWorkspaceCategories(data: Pick<WorkspaceData, 'categories'>): BudgetCategory[] {
+  return data.categories?.length ? data.categories : [...CATEGORY_OPTIONS];
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -26,11 +32,22 @@ function isNonNegativeNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= Number.MAX_SAFE_INTEGER;
 }
 
-function isBudgetItem(value: unknown): value is BudgetItem {
+function isCategoryList(value: unknown): value is BudgetCategory[] {
+  if (!Array.isArray(value) || value.length < 1 || value.length > MAX_CATEGORIES) return false;
+  if (!value.every((entry) => isRecord(entry)
+    && isText(entry.id, 100)
+    && isText(entry.name, 120)
+    && isText(entry.short, 40))) return false;
+  const categories = value as BudgetCategory[];
+  return new Set(categories.map((category) => category.id)).size === categories.length
+    && new Set(categories.map((category) => category.name.trim().toLowerCase())).size === categories.length;
+}
+
+function isBudgetItem(value: unknown, categoryIds: ReadonlySet<string>): value is BudgetItem {
   if (!isRecord(value)) return false;
   return isText(value.id, 100)
     && isText(value.name, 300)
-    && CATEGORY_IDS.includes(value.categoryId as CategoryId)
+    && categoryIds.has(String(value.categoryId))
     && isText(value.unit, 40)
     && typeof value.plannedVolume === 'number'
     && Number.isFinite(value.plannedVolume)
@@ -44,14 +61,16 @@ function isBudgetItem(value: unknown): value is BudgetItem {
     && (value.model === undefined || isText(value.model, 120, true))
     && (value.specifications === undefined || isText(value.specifications, 2000, true))
     && (value.technicalNotes === undefined || isText(value.technicalNotes, 2000, true))
+    && (value.issueDescription === undefined || isText(value.issueDescription, 2000, true))
+    && (value.followUp === undefined || isText(value.followUp, 2000, true))
     && Number.isFinite(value.plannedVolume * value.unitPrice)
     && value.plannedVolume * value.unitPrice <= Number.MAX_SAFE_INTEGER
     && Number.isFinite((value.actualVolume / value.plannedVolume) * 100);
 }
 
-function isMonthlyRealization(value: unknown): value is Activity['monthlyRealization'] {
+function isMonthlyRealization(value: unknown, categoryIds: ReadonlySet<string>): value is Activity['monthlyRealization'] {
   if (!isRecord(value)) return false;
-  return CATEGORY_IDS.every((categoryId) => {
+  return [...categoryIds].every((categoryId) => {
     const months = value[categoryId];
     return Array.isArray(months)
       && months.length === 12
@@ -59,15 +78,50 @@ function isMonthlyRealization(value: unknown): value is Activity['monthlyRealiza
   });
 }
 
-function isActivity(value: unknown): value is Activity {
+function isPurchaseRecord(value: unknown, items: readonly BudgetItem[], categoryIds: ReadonlySet<string>, fiscalYear: number): value is PurchaseRecord {
+  if (!isRecord(value)) return false;
+  const item = typeof value.budgetItemId === 'string' && value.budgetItemId
+    ? items.find((entry) => entry.id === value.budgetItemId)
+    : undefined;
+  const validDate = typeof value.purchaseDate === 'string'
+    && /^\d{4}-\d{2}-\d{2}$/.test(value.purchaseDate)
+    && !Number.isNaN(Date.parse(`${value.purchaseDate}T00:00:00`));
+  const amount = Number(value.quantity) * Number(value.unitPrice);
+  return isText(value.id, 100)
+    && isText(value.budgetItemId, 100, true)
+    && categoryIds.has(String(value.categoryId))
+    && (!value.budgetItemId || Boolean(item && item.categoryId === value.categoryId))
+    && isText(value.name, 300)
+    && isText(value.specification, 2000, true)
+    && isNonNegativeNumber(value.quantity)
+    && isNonNegativeNumber(value.unitPrice)
+    && validDate
+    && new Date(`${String(value.purchaseDate)}T00:00:00`).getFullYear() === fiscalYear
+    && isText(value.supplier, 200, true)
+    && isText(value.reference, 120, true)
+    && isText(value.notes, 1000, true)
+    && Number.isFinite(amount)
+    && amount <= Number.MAX_SAFE_INTEGER;
+}
+
+function isActivity(value: unknown, categoryIds: ReadonlySet<string>): value is Activity {
   if (!isRecord(value)) return false;
   if (!Array.isArray(value.items) || value.items.length > MAX_ITEMS_PER_ACTIVITY) return false;
-  if (!value.items.every(isBudgetItem)) return false;
+  if (!value.items.every((item) => isBudgetItem(item, categoryIds))) return false;
 
   const items = value.items as BudgetItem[];
   const itemIds = new Set(items.map((item) => item.id));
   if (itemIds.size !== items.length) return false;
+  const purchases = value.purchaseRecords === undefined ? [] : value.purchaseRecords;
+  if (!Array.isArray(purchases) || purchases.length > MAX_PURCHASES_PER_ACTIVITY) return false;
+  if (!purchases.every((purchase) => isPurchaseRecord(purchase, items, categoryIds, Number(value.fiscalYear)))) return false;
+  if (new Set((purchases as PurchaseRecord[]).map((purchase) => purchase.id)).size !== purchases.length) return false;
 
+  const validIdentityFields = ['signatoryName', 'signatoryNip', 'pptkName', 'pptkNip'] as const;
+  if (!validIdentityFields.every((key) => value[key] === undefined || isText(value[key], 160, true))) return false;
+  if (value.reportMonth !== undefined && (!Number.isInteger(value.reportMonth) || Number(value.reportMonth) < 0 || Number(value.reportMonth) > 11)) return false;
+
+  const manualMonthly = value.manualMonthlyRealization;
   return isText(value.id, 100)
     && isText(value.code, 100)
     && isText(value.name, 300)
@@ -80,19 +134,38 @@ function isActivity(value: unknown): value is Activity {
     && isText(value.unit, 160)
     && isText(value.location, 200, true)
     && ACTIVITY_STATUSES.includes(value.status as ActivityStatus)
-    && isMonthlyRealization(value.monthlyRealization)
+    && isMonthlyRealization(value.monthlyRealization, categoryIds)
+    && (manualMonthly === undefined || isMonthlyRealization(manualMonthly, categoryIds))
     && isText(value.updatedAt, 64)
     && Number.isFinite(Date.parse(value.updatedAt));
 }
 
 export function isWorkspaceData(value: unknown): value is WorkspaceData {
   if (!isRecord(value) || !Array.isArray(value.activities)) return false;
-  if (value.activities.length > MAX_ACTIVITIES || !value.activities.every(isActivity)) return false;
+  if (value.activities.length > MAX_ACTIVITIES) return false;
+  const categories = value.categories === undefined
+    ? [...CATEGORY_OPTIONS]
+    : value.categories;
+  if (!isCategoryList(categories)) return false;
+  const categoryIds = new Set(categories.map((category) => category.id));
+  if (!value.activities.every((activity) => isActivity(activity, categoryIds))) return false;
 
   const activities = value.activities as Activity[];
   const activityIds = new Set(activities.map((activity) => activity.id));
   const activityCodes = new Set(activities.map((activity) => activity.code.trim().toLowerCase()));
   if (activityIds.size !== activities.length || activityCodes.size !== activities.length) return false;
+
+  if (value.logs !== undefined) {
+    if (!Array.isArray(value.logs) || value.logs.length > MAX_LOGS) return false;
+    if (!value.logs.every((log) => isRecord(log)
+      && isText(log.id, 100)
+      && isText(log.occurredAt, 64)
+      && Number.isFinite(Date.parse(String(log.occurredAt)))
+      && isText(log.actor, 200)
+      && isText(log.action, 80)
+      && isText(log.summary, 1000, true)
+      && (log.activityId === undefined || isText(log.activityId, 100)))) return false;
+  }
 
   let totalBudget = 0;
   let totalRealized = 0;
@@ -101,11 +174,23 @@ export function isWorkspaceData(value: unknown): value is WorkspaceData {
       totalBudget += item.plannedVolume * item.unitPrice;
       if (!Number.isFinite(totalBudget) || totalBudget > Number.MAX_SAFE_INTEGER) return false;
     }
-    for (const categoryId of CATEGORY_IDS) {
-      for (const amount of activity.monthlyRealization[categoryId]) {
-        totalRealized += amount;
+    for (const categoryId of categoryIds) {
+      for (let month = 0; month < 12; month += 1) {
+        const transactionMonth = (activity.purchaseRecords ?? []).some((purchase) => {
+          const date = new Date(`${purchase.purchaseDate}T00:00:00`);
+          return purchase.categoryId === categoryId
+            && date.getFullYear() === activity.fiscalYear
+            && date.getMonth() === month;
+        });
+        if (!transactionMonth) totalRealized += activity.manualMonthlyRealization?.[categoryId]?.[month]
+          ?? activity.monthlyRealization[categoryId]?.[month]
+          ?? 0;
         if (!Number.isFinite(totalRealized) || totalRealized > Number.MAX_SAFE_INTEGER) return false;
       }
+    }
+    for (const purchase of activity.purchaseRecords ?? []) {
+      totalRealized += purchase.quantity * purchase.unitPrice;
+      if (!Number.isFinite(totalRealized) || totalRealized > Number.MAX_SAFE_INTEGER) return false;
     }
   }
 

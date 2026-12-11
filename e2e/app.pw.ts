@@ -161,13 +161,37 @@ test('keeps core screens within mobile, tablet, and desktop viewports', async ({
   ];
 
   const expectNoHorizontalOverflow = async () => {
-    const widths = await page.evaluate(() => ({
-      viewport: document.documentElement.clientWidth,
-      document: document.documentElement.scrollWidth,
-      body: document.body.scrollWidth,
-    }));
-    expect(widths.document, `document overflow at ${widths.viewport}px`).toBeLessThanOrEqual(widths.viewport);
-    expect(widths.body, `body overflow at ${widths.viewport}px`).toBeLessThanOrEqual(widths.viewport);
+    const widths = await page.evaluate(() => {
+      const viewport = document.documentElement.clientWidth;
+      const offenders = Array.from(document.body.querySelectorAll('*'))
+        .map((element) => {
+          const rect = element.getBoundingClientRect();
+          const style = getComputedStyle(element);
+          const className = typeof element.className === 'string' ? element.className : '';
+          return {
+            tag: element.tagName.toLowerCase(),
+            className: className.toString().slice(0, 90),
+            text: (element.textContent ?? '').trim().slice(0, 45),
+            left: Math.round(rect.left),
+            right: Math.round(rect.right),
+            width: Math.round(rect.width),
+            scrollWidth: element.scrollWidth,
+            overflowX: style.overflowX,
+          };
+        })
+        .filter((element) => element.right > viewport + 1 || element.left < -1)
+        .sort((a, b) => b.right - a.right)
+        .slice(0, 8);
+      return {
+        viewport,
+        document: document.documentElement.scrollWidth,
+        body: document.body.scrollWidth,
+        offenders,
+      };
+    });
+    const details = JSON.stringify(widths.offenders);
+    expect(widths.document, `document overflow at ${widths.viewport}px: ${details}`).toBeLessThanOrEqual(widths.viewport);
+    expect(widths.body, `body overflow at ${widths.viewport}px: ${details}`).toBeLessThanOrEqual(widths.viewport);
   };
 
   for (const width of viewportWidths) {
@@ -189,5 +213,52 @@ test('keeps core screens within mobile, tablet, and desktop viewports', async ({
         await expect(page.getByRole('heading', { name: 'Rekapitulasi anggaran' })).toBeVisible();
       }
     }
+  }
+});
+
+
+test('reopens the PWA offline and keeps workspace data isolated per browser profile', async ({ page, context, browser }) => {
+  await page.goto('/realitrack-financial-monitoring/');
+  await expect(page.getByRole('heading', { name: 'Ringkasan anggaran' })).toBeVisible();
+  await expect(page.getByText('MODE LOKAL')).toBeVisible();
+
+  await page.evaluate(async () => {
+    if (!('serviceWorker' in navigator)) throw new Error('Service workers are not supported.');
+    await navigator.serviceWorker.ready;
+  });
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+
+  const localMarker = 'Workspace perangkat pertama';
+  await page.evaluate((marker) => {
+    const raw = localStorage.getItem('realitrack.workspace.v1');
+    if (!raw) throw new Error('Local workspace was not initialized.');
+    const workspace = JSON.parse(raw);
+    workspace.activities[0].name = marker;
+    localStorage.setItem('realitrack.workspace.v1', JSON.stringify(workspace));
+  }, localMarker);
+
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Ringkasan anggaran' })).toBeVisible();
+  const offlineName = await page.evaluate(() => {
+    const raw = localStorage.getItem('realitrack.workspace.v1');
+    return raw ? JSON.parse(raw).activities[0].name : null;
+  });
+  expect(offlineName).toBe(localMarker);
+
+  const secondContext = await browser.newContext();
+  try {
+    const secondPage = await secondContext.newPage();
+    await secondPage.goto('http://127.0.0.1:4173/realitrack-financial-monitoring/');
+    await expect(secondPage.getByRole('heading', { name: 'Ringkasan anggaran' })).toBeVisible();
+    const secondWorkspaceName = await secondPage.evaluate(() => {
+      const raw = localStorage.getItem('realitrack.workspace.v1');
+      return raw ? JSON.parse(raw).activities[0].name : null;
+    });
+    expect(secondWorkspaceName).not.toBe(localMarker);
+  } finally {
+    await secondContext.close();
+    await context.setOffline(false);
   }
 });
