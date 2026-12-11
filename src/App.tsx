@@ -428,7 +428,8 @@ function App() {
       if (file.size > 5 * 1024 * 1024) {
         throw new Error('Ukuran file melebihi batas 5 MB.');
       }
-      const parsed: unknown = JSON.parse(await file.text());
+      const fileText = await file.text();
+      const parsed: unknown = JSON.parse(fileText.charCodeAt(0) === 0xFEFF ? fileText.slice(1) : fileText);
       if (!isWorkspaceData(parsed)) {
         throw new Error('File tidak valid atau tidak sesuai dengan format RealiTrack.');
       }
