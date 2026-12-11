@@ -36,8 +36,8 @@ export function PasswordRecoveryScreen({ onComplete }: { onComplete: () => void 
     <main className="auth-screen">
       <section className="auth-card">
         <div className="auth-brand-row">
-          <div className="auth-brand-mark">R</div>
-          <div><strong>RealiTrack</strong><span>FINANCIAL WORKSPACE</span></div>
+          <img className="auth-brand-mark" src={`${import.meta.env.BASE_URL}realitrack-mark.svg`} alt="" width="48" height="48" />
+          <div><strong>Reali<em>Track</em></strong><span>FINANCIAL WORKSPACE</span></div>
         </div>
         <p className="auth-eyebrow">ACCOUNT SECURITY</p>
         <h1>Buat kata sandi baru</h1>
