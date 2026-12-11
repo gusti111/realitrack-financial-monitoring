@@ -78,7 +78,7 @@ function isMonthlyRealization(value: unknown, categoryIds: ReadonlySet<string>):
   });
 }
 
-function isPurchaseRecord(value: unknown, items: readonly BudgetItem[], categoryIds: ReadonlySet<string>): value is PurchaseRecord {
+function isPurchaseRecord(value: unknown, items: readonly BudgetItem[], categoryIds: ReadonlySet<string>, fiscalYear: number): value is PurchaseRecord {
   if (!isRecord(value)) return false;
   const item = typeof value.budgetItemId === 'string' && value.budgetItemId
     ? items.find((entry) => entry.id === value.budgetItemId)
@@ -96,6 +96,7 @@ function isPurchaseRecord(value: unknown, items: readonly BudgetItem[], category
     && isNonNegativeNumber(value.quantity)
     && isNonNegativeNumber(value.unitPrice)
     && validDate
+    && new Date(`${String(value.purchaseDate)}T00:00:00`).getFullYear() === fiscalYear
     && isText(value.supplier, 200, true)
     && isText(value.reference, 120, true)
     && isText(value.notes, 1000, true)
@@ -113,7 +114,7 @@ function isActivity(value: unknown, categoryIds: ReadonlySet<string>): value is 
   if (itemIds.size !== items.length) return false;
   const purchases = value.purchaseRecords === undefined ? [] : value.purchaseRecords;
   if (!Array.isArray(purchases) || purchases.length > MAX_PURCHASES_PER_ACTIVITY) return false;
-  if (!purchases.every((purchase) => isPurchaseRecord(purchase, items, categoryIds))) return false;
+  if (!purchases.every((purchase) => isPurchaseRecord(purchase, items, categoryIds, Number(value.fiscalYear)))) return false;
   if (new Set((purchases as PurchaseRecord[]).map((purchase) => purchase.id)).size !== purchases.length) return false;
 
   const validIdentityFields = ['signatoryName', 'signatoryNip', 'pptkName', 'pptkNip'] as const;
