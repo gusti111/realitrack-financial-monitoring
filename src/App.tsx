@@ -44,6 +44,7 @@ import { formatCompactCurrency, formatCurrency, formatMonth, formatNumber, forma
 import { activityMetrics, categoryMetrics, itemBudget, quarterTotals, workspaceCategoryMetrics, workspaceMetrics } from './lib/metrics';
 import { buildCsv } from './lib/csv';
 import { isWorkspaceData, loadWorkspace, replaceWorkspace, saveWorkspace } from './lib/storage';
+import { parseNonNegativeNumberInput, validateActivityInput, validateBudgetItemInput } from './lib/validation';
 
 const NAV_ITEMS: { key: ViewKey; label: string; icon: LucideIcon; group: string }[] = [
   { key: 'dashboard', label: 'Ringkasan', icon: LayoutDashboard, group: 'WORKSPACE' },
@@ -65,7 +66,7 @@ const pageTitles: Record<ViewKey, { eyebrow: string; title: string; description:
   settings: { eyebrow: 'PREFERENCES', title: 'Pengaturan workspace', description: 'Atur preferensi tampilan dan kelola salinan data workspace.' },
 };
 
-type ModalState = { type: 'activity' } | { type: 'item'; item?: BudgetItem } | { type: 'physical'; item: BudgetItem } | null;
+type ModalState = { type: 'activity'; activity?: Activity } | { type: 'item'; item?: BudgetItem } | { type: 'physical'; item: BudgetItem } | null;
 
 const createId = (prefix: string) => `${prefix}-${globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(16).slice(2)}`}`;
 const defaultMonthly = (): Record<CategoryId, number[]> => Object.fromEntries(
@@ -76,10 +77,17 @@ function App() {
   const [data, setData] = useState<WorkspaceData>(() => loadWorkspace());
   const [view, setView] = useState<ViewKey>('dashboard');
   const [selectedActivityId, setSelectedActivityId] = useState<string>(() => data.activities[0]?.id ?? '');
+  const [dashboardYear, setDashboardYear] = useState<number>(() => data.activities[0]?.fiscalYear ?? new Date().getFullYear());
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [modal, setModal] = useState<ModalState>(null);
-  const [darkMode, setDarkMode] = useState(false);
+  const [darkMode, setDarkMode] = useState<boolean>(() => {
+    try {
+      return window.localStorage.getItem('realitrack.theme') === 'dark';
+    } catch {
+      return false;
+    }
+  });
   const [toast, setToast] = useState('');
   const importRef = useRef<HTMLInputElement>(null);
 
@@ -90,6 +98,11 @@ function App() {
   }, [data]);
   useEffect(() => {
     document.documentElement.dataset.theme = darkMode ? 'dark' : 'light';
+    try {
+      window.localStorage.setItem('realitrack.theme', darkMode ? 'dark' : 'light');
+    } catch {
+      // Theme preference is optional; the application remains usable without storage access.
+    }
   }, [darkMode]);
   useEffect(() => {
     if (!toast) return;
@@ -98,8 +111,23 @@ function App() {
   }, [toast]);
 
   const selectedActivity = data.activities.find((activity) => activity.id === selectedActivityId) ?? data.activities[0];
+  const availableFiscalYears = useMemo(
+    () => Array.from(new Set(data.activities.map((activity) => activity.fiscalYear))).sort((a, b) => b - a),
+    [data],
+  );
+  useEffect(() => {
+    if (availableFiscalYears.length > 0 && !availableFiscalYears.includes(dashboardYear)) {
+      setDashboardYear(availableFiscalYears[0]!);
+    }
+  }, [availableFiscalYears, dashboardYear]);
+
+  const dashboardData = useMemo<WorkspaceData>(
+    () => ({ activities: data.activities.filter((activity) => activity.fiscalYear === dashboardYear) }),
+    [data, dashboardYear],
+  );
   const totalMetrics = useMemo(() => workspaceMetrics(data), [data]);
-  const globalCategories = useMemo(() => workspaceCategoryMetrics(data), [data]);
+  const dashboardMetrics = useMemo(() => workspaceMetrics(dashboardData), [dashboardData]);
+  const globalCategories = useMemo(() => workspaceCategoryMetrics(dashboardData), [dashboardData]);
   const selectedMetrics = selectedActivity ? activityMetrics(selectedActivity) : null;
 
   const notify = (message: string) => setToast(message);
@@ -116,7 +144,19 @@ function App() {
     }));
   };
 
-  const handleCreateActivity = (values: ActivityFormValues) => {
+  const handleSaveActivity = (values: ActivityFormValues, activityId?: string) => {
+    if (activityId) {
+      updateActivity(activityId, (activity) => ({
+        ...activity,
+        ...values,
+        updatedAt: new Date().toISOString(),
+      }));
+      setDashboardYear(values.fiscalYear);
+      setModal(null);
+      notify('Informasi kegiatan berhasil diperbarui.');
+      return;
+    }
+
     const activity: Activity = {
       ...values,
       id: createId('act'),
@@ -126,9 +166,30 @@ function App() {
     };
     setData((current) => ({ ...current, activities: [activity, ...current.activities] }));
     setSelectedActivityId(activity.id);
+    setDashboardYear(activity.fiscalYear);
     setModal(null);
     navigate('expenses');
     notify('Kegiatan baru berhasil ditambahkan.');
+  };
+
+  const handleDeleteActivity = (activityId: string) => {
+    const activity = data.activities.find((entry) => entry.id === activityId);
+    if (!activity) return;
+    const confirmed = window.confirm(
+      `Hapus kegiatan "${activity.name}" beserta seluruh rincian belanja dan realisasinya?`,
+    );
+    if (!confirmed) return;
+
+    const remainingActivities = data.activities.filter((entry) => entry.id !== activityId);
+    setData({ activities: remainingActivities });
+    if (selectedActivityId === activityId) {
+      setSelectedActivityId(remainingActivities[0]?.id ?? '');
+    }
+    if (!remainingActivities.some((entry) => entry.fiscalYear === dashboardYear)) {
+      setDashboardYear(remainingActivities[0]?.fiscalYear ?? new Date().getFullYear());
+    }
+    setModal(null);
+    notify('Kegiatan dan seluruh data terkait berhasil dihapus.');
   };
 
   const handleSaveItem = (values: BudgetItemFormValues, itemId?: string) => {
@@ -168,7 +229,11 @@ function App() {
 
   const handleMonthlyChange = (categoryId: CategoryId, monthIndex: number, rawValue: string) => {
     if (!selectedActivity) return;
-    const numericValue = Math.max(0, Number(rawValue) || 0);
+    const numericValue = parseNonNegativeNumberInput(rawValue);
+    if (numericValue === null) {
+      notify('Nilai realisasi harus berupa angka positif yang masih dalam batas aman.');
+      return;
+    }
     updateActivity(selectedActivity.id, (activity) => {
       const monthly = { ...activity.monthlyRealization };
       const values = [...(monthly[categoryId] ?? Array(12).fill(0))];
@@ -214,6 +279,7 @@ function App() {
       const nextData = loadWorkspace();
       setData(nextData);
       setSelectedActivityId(nextData.activities[0]?.id ?? '');
+      setDashboardYear(nextData.activities[0]?.fiscalYear ?? new Date().getFullYear());
       notify('Data workspace berhasil dipulihkan.');
     } catch (error) {
       notify(error instanceof Error ? error.message : 'File tidak dapat dibaca.');
@@ -227,6 +293,7 @@ function App() {
     const fresh = freshDemoWorkspace();
     setData(fresh);
     setSelectedActivityId(fresh.activities[0]?.id ?? '');
+    setDashboardYear(fresh.activities[0]?.fiscalYear ?? new Date().getFullYear());
     notify('Workspace simulasi dipulihkan.');
   };
 
@@ -244,7 +311,7 @@ function App() {
 
         <div className="workspace-switcher">
           <div className="workspace-avatar">DK</div>
-          <div className="workspace-meta"><strong>Demo Workspace</strong><span>Unit kerja · 2026</span></div>
+          <div className="workspace-meta"><strong>Demo Workspace</strong><span>Unit kerja · {data.activities[0]?.fiscalYear ?? new Date().getFullYear()}</span></div>
           <ChevronDown size={15} className="muted-icon" />
         </div>
 
@@ -310,12 +377,32 @@ function App() {
             <div className="heading-actions">
               {view === 'activities' && <button className="button-primary" onClick={() => setModal({ type: 'activity' })}><Plus size={16} /> Tambah kegiatan</button>}
               {view === 'expenses' && selectedActivity && <button className="button-primary" onClick={() => setModal({ type: 'item' })}><Plus size={16} /> Tambah komponen</button>}
-              {view === 'dashboard' && <button className="button-secondary" onClick={handleExportCsv}><Download size={15} /> Ekspor laporan</button>}
+              {view === 'dashboard' && (
+                <>
+                  <label className="activity-select-wrap dashboard-year-filter">
+                    <CalendarDays size={15} />
+                    <select aria-label="Filter tahun anggaran dashboard" value={dashboardYear} onChange={(event) => setDashboardYear(Number(event.target.value))}>
+                      {(availableFiscalYears.length > 0 ? availableFiscalYears : [dashboardYear]).map((year) => <option key={year} value={year}>{year}</option>)}
+                    </select>
+                    <ChevronDown size={14} />
+                  </label>
+                  <button className="button-secondary" onClick={handleExportCsv}><Download size={15} /> Ekspor laporan</button>
+                </>
+              )}
             </div>
           </div>
 
-          {view === 'dashboard' && <Dashboard data={data} metrics={totalMetrics} categories={globalCategories} onOpenActivities={() => navigate('activities')} onOpenReports={() => navigate('reports')} />}
-          {view === 'activities' && <ActivitiesView data={data} search={search} onSearch={setSearch} onSelect={(id) => { setSelectedActivityId(id); navigate('realization'); }} />}
+          {view === 'dashboard' && <Dashboard data={dashboardData} metrics={dashboardMetrics} categories={globalCategories} year={dashboardYear} onOpenActivities={() => navigate('activities')} onOpenReports={() => navigate('reports')} />}
+          {view === 'activities' && (
+            <ActivitiesView
+              data={data}
+              search={search}
+              onSearch={setSearch}
+              onSelect={(id) => { setSelectedActivityId(id); navigate('realization'); }}
+              onEdit={(activity) => setModal({ type: 'activity', activity })}
+              onDelete={handleDeleteActivity}
+            />
+          )}
           {view === 'realization' && selectedActivity && selectedMetrics && (
             <RealizationView activity={selectedActivity} onEdit={(item) => setModal({ type: 'physical', item })} />
           )}
@@ -339,12 +426,19 @@ function App() {
           {data.activities.length === 0 && view !== 'settings' && (
             <EmptyState onCreate={() => setModal({ type: 'activity' })} />
           )}
-          <footer className="page-footer"><span>RealiTrack <b>v1.0.1</b></span><span>Local demo workspace · Data tersimpan di browser ini</span></footer>
+          <footer className="page-footer"><span>RealiTrack <b>v1.1.0</b></span><span>Local demo workspace · Data tersimpan di browser ini</span></footer>
         </div>
       </main>
 
       <input ref={importRef} type="file" accept="application/json,.json" hidden onChange={(event) => void handleImport(event.target.files?.[0])} />
-      {modal?.type === 'activity' && <ActivityModal onClose={() => setModal(null)} onSave={handleCreateActivity} />}
+      {modal?.type === 'activity' && (
+        <ActivityModal
+          activity={modal.activity}
+          existingCodes={data.activities.filter((activity) => activity.id !== modal.activity?.id).map((activity) => activity.code)}
+          onClose={() => setModal(null)}
+          onSave={handleSaveActivity}
+        />
+      )}
       {modal?.type === 'item' && selectedActivity && <BudgetItemModal item={modal.item} onClose={() => setModal(null)} onSave={(values) => handleSaveItem(values, modal.item?.id)} />}
       {modal?.type === 'physical' && <PhysicalModal item={modal.item} onClose={() => setModal(null)} onSave={(value) => handleSavePhysical(modal.item.id, value)} />}
       {toast && <div className="toast-message" role="status" aria-live="polite" aria-atomic="true"><span><Check size={15} /></span>{toast}</div>}
@@ -358,10 +452,12 @@ function Dashboard({
   categories,
   onOpenActivities,
   onOpenReports,
+  year,
 }: {
   data: WorkspaceData;
   metrics: ReturnType<typeof workspaceMetrics>;
   categories: ReturnType<typeof workspaceCategoryMetrics>;
+  year: number;
   onOpenActivities: () => void;
   onOpenReports: () => void;
 }) {
@@ -372,7 +468,7 @@ function Dashboard({
   return (
     <>
       <section className="welcome-strip">
-        <div className="welcome-copy"><div className="welcome-kicker"><span className="live-dot" /> MONITORING ANGGARAN 2026</div><h2>Halo, selamat bekerja.</h2><p>Berikut gambaran realisasi anggaran dari seluruh kegiatan pada workspace ini.</p></div>
+        <div className="welcome-copy"><div className="welcome-kicker"><span className="live-dot" /> MONITORING ANGGARAN {year}</div><h2>Halo, selamat bekerja.</h2><p>Berikut gambaran realisasi anggaran dari seluruh kegiatan pada workspace ini.</p></div>
         <div className="welcome-illustration"><div className="illustration-orbit orbit-one" /><div className="illustration-orbit orbit-two" /><div className="illustration-card"><BarChart3 size={27} /><span>FINANCE OVERVIEW</span><strong>{formatPercent(metrics.financialRate)}</strong></div><div className="illustration-dot dot-one" /><div className="illustration-dot dot-two" /></div>
       </section>
 
@@ -438,14 +534,50 @@ function StatusBadge({ status }: { status: ActivityStatus }) {
   return <span className={`status-badge status-${status.toLowerCase()}`}><i />{status}</span>;
 }
 
-function ActivitiesView({ data, search, onSearch, onSelect }: { data: WorkspaceData; search: string; onSearch: (value: string) => void; onSelect: (id: string) => void }) {
-  const filtered = data.activities.filter((activity) => `${activity.name} ${activity.code} ${activity.unit}`.toLowerCase().includes(search.toLowerCase()));
+function ActivitiesView({
+  data,
+  search,
+  onSearch,
+  onSelect,
+  onEdit,
+  onDelete,
+}: {
+  data: WorkspaceData;
+  search: string;
+  onSearch: (value: string) => void;
+  onSelect: (id: string) => void;
+  onEdit: (activity: Activity) => void;
+  onDelete: (id: string) => void;
+}) {
+  const filtered = data.activities.filter((activity) =>
+    `${activity.name} ${activity.code} ${activity.unit} ${activity.program}`.toLowerCase().includes(search.trim().toLowerCase()),
+  );
   return <section className="panel page-panel">
-    <div className="toolbar"><div className="search-field"><Search size={16} /><input aria-label="Cari kegiatan berdasarkan nama atau kode" value={search} onChange={(event) => onSearch(event.target.value)} placeholder="Cari nama atau kode kegiatan..." /></div><div className="toolbar-meta"><span>{filtered.length} dari {data.activities.length} kegiatan</span></div></div>
-    <div className="table-scroll" role="region" aria-label="Tabel data, dapat digulir secara horizontal" tabIndex={0}><table className="data-table"><thead><tr><th>Kode / Nama kegiatan</th><th>Program</th><th>Unit kerja</th><th>Tahun</th><th>Pagu</th><th>Realisasi</th><th>Status</th><th /></tr></thead><tbody>
-      {filtered.map((activity) => { const summary = activityMetrics(activity); return <tr key={activity.id}><td><div className="table-primary">{activity.name}</div><div className="table-secondary">{activity.code}</div></td><td>{activity.program}</td><td>{activity.unit}</td><td>{activity.fiscalYear}</td><td>{formatCurrency(summary.budget)}</td><td>{formatCurrency(summary.realized)}</td><td><StatusBadge status={activity.status} /></td><td><button className="button-small" onClick={() => onSelect(activity.id)}>Buka <ChevronRight size={13} /></button></td></tr>; })}
-      {filtered.length === 0 && <tr><td colSpan={8} className="empty-cell">Tidak ada kegiatan yang cocok dengan pencarian.</td></tr>}
-    </tbody></table></div>
+    <div className="toolbar">
+      <div className="search-field"><Search size={16} /><input aria-label="Cari kegiatan berdasarkan nama, kode, program, atau unit" value={search} onChange={(event) => onSearch(event.target.value)} placeholder="Cari nama, kode, program, atau unit..." /></div>
+      <div className="toolbar-meta"><span>{filtered.length} dari {data.activities.length} kegiatan</span></div>
+    </div>
+    <div className="table-scroll" role="region" aria-label="Tabel kegiatan, dapat digulir secara horizontal" tabIndex={0}>
+      <table className="data-table">
+        <thead><tr><th>Kode / Nama kegiatan</th><th>Program</th><th>Unit kerja</th><th>Tahun</th><th>Pagu</th><th>Realisasi</th><th>Status</th><th>Aksi</th></tr></thead>
+        <tbody>
+          {filtered.map((activity) => {
+            const summary = activityMetrics(activity);
+            return <tr key={activity.id}>
+              <td><div className="table-primary">{activity.name}</div><div className="table-secondary">{activity.code}</div></td>
+              <td>{activity.program || '—'}</td><td>{activity.unit}</td><td>{activity.fiscalYear}</td>
+              <td>{formatCurrency(summary.budget)}</td><td>{formatCurrency(summary.realized)}</td><td><StatusBadge status={activity.status} /></td>
+              <td><div className="row-actions">
+                <button className="button-small" onClick={() => onSelect(activity.id)}>Buka <ChevronRight size={13} /></button>
+                <button className="icon-button table-action" aria-label={`Edit kegiatan ${activity.name}`} onClick={() => onEdit(activity)}><Pencil size={14} /></button>
+                <button className="icon-button table-action danger-action" aria-label={`Hapus kegiatan ${activity.name}`} onClick={() => onDelete(activity.id)}><Trash2 size={14} /></button>
+              </div></td>
+            </tr>;
+          })}
+          {filtered.length === 0 && <tr><td colSpan={8} className="empty-cell">Tidak ada kegiatan yang cocok dengan pencarian.</td></tr>}
+        </tbody>
+      </table>
+    </div>
   </section>;
 }
 
@@ -485,7 +617,7 @@ function MonthlyView({ activity, onChange }: { activity: Activity; onChange: (ca
     <section className="detail-banner detail-banner-compact"><div><span className="detail-code">{activity.code}</span><h2>{activity.name}</h2><p>Periode pencatatan tahun {activity.fiscalYear}</p></div><span className="subtle-chip"><CalendarDays size={14} /> 12 periode</span></section>
     <section className="panel page-panel"><div className="panel-heading"><div><h3>Realisasi keuangan per bulan</h3><p>Masukkan nilai realisasi untuk setiap kategori. Nilai tersimpan otomatis pada browser.</p></div><span className="subtle-chip">Total {formatCompactCurrency(grandTotal)}</span></div>
       <div className="table-scroll monthly-table-scroll"><table className="data-table monthly-table"><thead><tr><th>Kategori belanja</th>{Array.from({ length: 12 }, (_, index) => <th key={index}>{formatMonth(index, true)}</th>)}<th>Total</th></tr></thead><tbody>
-        {categories.map((category) => <tr key={category.categoryId}><td><div className="table-primary">{category.name}</div></td>{category.monthly.map((amount, index) => <td key={index}><input className="month-input" type="number" min="0" step="1000" value={amount || ''} aria-label={`${category.name}, ${formatMonth(index)}`} placeholder="0" onChange={(event) => onChange(category.categoryId, index, event.target.value)} /></td>)}<td className="strong-cell">{formatCompactCurrency(category.realized)}</td></tr>)}
+        {categories.map((category) => <tr key={category.categoryId}><td><div className="table-primary">{category.name}</div></td>{category.monthly.map((amount, index) => <td key={index}><input className="month-input" type="number" min="0" max={Number.MAX_SAFE_INTEGER} step="1000" value={amount || ''} aria-label={`${category.name}, ${formatMonth(index)}`} placeholder="0" onChange={(event) => onChange(category.categoryId, index, event.target.value)} /></td>)}<td className="strong-cell">{formatCompactCurrency(category.realized)}</td></tr>)}
         <tr className="table-total-row"><td>TOTAL PER BULAN</td>{monthTotals.map((amount, index) => <td key={index}>{formatCompactCurrency(amount)}</td>)}<td>{formatCompactCurrency(grandTotal)}</td></tr>
       </tbody></table></div><div className="table-note"><span className="note-dot" /> Angka pada tabel merupakan data simulasi atau input manual, bukan data yang terhubung ke sistem keuangan resmi.</div>
     </section>
@@ -543,36 +675,103 @@ interface ActivityFormValues extends Omit<Activity, 'id' | 'items' | 'monthlyRea
 interface BudgetItemFormValues extends Omit<BudgetItem, 'id'> {}
 
 function Modal({ title, description, children, onClose }: { title: string; description: string; children: ReactNode; onClose: () => void }) {
-  return <div className="modal-backdrop" role="presentation" onKeyDown={(event) => { if (event.key === 'Escape') onClose(); }} onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}><section className="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title" tabIndex={-1}><div className="modal-heading"><div><h2 id="modal-title">{title}</h2><p>{description}</p></div><button className="icon-button" aria-label="Tutup dialog" onClick={onClose}><X size={19} /></button></div>{children}</section></div>;
+  const dialogRef = useRef<HTMLElement | null>(null);
+  const closeRef = useRef(onClose);
+
+  useEffect(() => {
+    closeRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const dialog = dialogRef.current;
+    const focusableSelector = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+    const focusable = () => Array.from(dialog?.querySelectorAll<HTMLElement>(focusableSelector) ?? []);
+    const firstFocusable = focusable()[0];
+    if (firstFocusable) firstFocusable.focus();
+    else dialog?.focus();
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeRef.current();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const elements = focusable();
+      if (elements.length === 0) {
+        event.preventDefault();
+        dialog?.focus();
+        return;
+      }
+      const first = elements[0]!;
+      const last = elements[elements.length - 1]!;
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      previousFocus?.focus();
+    };
+  }, []);
+
+  return <div className="modal-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+    <section ref={dialogRef} className="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title" aria-describedby="modal-description" tabIndex={-1}>
+      <div className="modal-heading">
+        <div><h2 id="modal-title">{title}</h2><p id="modal-description">{description}</p></div>
+        <button className="icon-button" aria-label="Tutup dialog" onClick={onClose}><X size={19} /></button>
+      </div>
+      {children}
+    </section>
+  </div>;
 }
 
-function ActivityModal({ onClose, onSave }: { onClose: () => void; onSave: (values: ActivityFormValues) => void }) {
-  const [name, setName] = useState('');
-  const [program, setProgram] = useState('');
-  const [code, setCode] = useState(`ACT-${new Date().getFullYear()}-${String(Date.now()).slice(-3)}`);
-  const [fundingSource, setFundingSource] = useState('APBD');
-  const [fiscalYear, setFiscalYear] = useState(new Date().getFullYear());
-  const [unit, setUnit] = useState('');
-  const [location, setLocation] = useState('');
-  const [status, setStatus] = useState<ActivityStatus>('Draf');
+function ActivityModal({
+  activity,
+  existingCodes,
+  onClose,
+  onSave,
+}: {
+  activity?: Activity;
+  existingCodes: string[];
+  onClose: () => void;
+  onSave: (values: ActivityFormValues, activityId?: string) => void;
+}) {
+  const [name, setName] = useState(activity?.name ?? '');
+  const [program, setProgram] = useState(activity?.program ?? '');
+  const [code, setCode] = useState(activity?.code ?? `ACT-${new Date().getFullYear()}-${String(Date.now()).slice(-3)}`);
+  const [fundingSource, setFundingSource] = useState(activity?.fundingSource ?? 'APBD');
+  const [fiscalYear, setFiscalYear] = useState(activity?.fiscalYear ?? new Date().getFullYear());
+  const [unit, setUnit] = useState(activity?.unit ?? '');
+  const [location, setLocation] = useState(activity?.location ?? '');
+  const [status, setStatus] = useState<ActivityStatus>(activity?.status ?? 'Draf');
   const [error, setError] = useState('');
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!name.trim() || !code.trim() || !unit.trim()) { setError('Nama kegiatan, kode, dan unit kerja wajib diisi.'); return; }
-    onSave({ name: name.trim(), program: program.trim(), code: code.trim(), fundingSource, fiscalYear, unit: unit.trim(), location: location.trim(), status });
+    const values: ActivityFormValues = { name: name.trim(), program: program.trim(), code: code.trim(), fundingSource, fiscalYear, unit: unit.trim(), location: location.trim(), status };
+    const validationError = validateActivityInput(values, existingCodes);
+    if (validationError) { setError(validationError); return; }
+    onSave(values, activity?.id);
   };
-  return <Modal title="Tambah kegiatan" description="Isi informasi dasar kegiatan yang akan dimonitor." onClose={onClose}>
+  return <Modal title={activity ? "Edit kegiatan" : "Tambah kegiatan"} description="Lengkapi informasi kegiatan dan status pelaksanaannya." onClose={onClose}>
     <form className="form-grid" onSubmit={submit}>
-      <label className="form-field span-two"><span>Nama kegiatan <b>*</b></span><input autoFocus value={name} onChange={(event) => setName(event.target.value)} placeholder="Contoh: Penyusunan laporan kinerja" /></label>
+      <label className="form-field span-two"><span>Nama kegiatan <b>*</b></span><input autoFocus required maxLength={300} value={name} onChange={(event) => setName(event.target.value)} placeholder="Contoh: Penyusunan laporan kinerja" /></label>
       <label className="form-field span-two"><span>Program</span><input value={program} onChange={(event) => setProgram(event.target.value)} placeholder="Nama program" /></label>
-      <label className="form-field"><span>Kode kegiatan <b>*</b></span><input value={code} onChange={(event) => setCode(event.target.value)} /></label>
-      <label className="form-field"><span>Tahun anggaran</span><input type="number" min="2000" max="2100" value={fiscalYear} onChange={(event) => setFiscalYear(Number(event.target.value))} /></label>
+      <label className="form-field"><span>Kode kegiatan <b>*</b></span><input required maxLength={100} value={code} onChange={(event) => setCode(event.target.value.toUpperCase())} /></label>
+      <label className="form-field"><span>Tahun anggaran</span><input required type="number" min="2000" max="2100" step="1" value={fiscalYear} onChange={(event) => setFiscalYear(Number(event.target.value))} /></label>
       <label className="form-field"><span>Sumber dana</span><select value={fundingSource} onChange={(event) => setFundingSource(event.target.value)}><option>APBD</option><option>APBN</option><option>DAK</option><option>DAU</option><option>Lainnya</option></select></label>
       <label className="form-field"><span>Status</span><select value={status} onChange={(event) => setStatus(event.target.value as ActivityStatus)}><option>Draf</option><option>Berjalan</option><option>Selesai</option></select></label>
-      <label className="form-field"><span>Unit kerja <b>*</b></span><input value={unit} onChange={(event) => setUnit(event.target.value)} placeholder="Nama unit kerja" /></label>
+      <label className="form-field"><span>Unit kerja <b>*</b></span><input required maxLength={160} value={unit} onChange={(event) => setUnit(event.target.value)} placeholder="Nama unit kerja" /></label>
       <label className="form-field"><span>Lokasi</span><input value={location} onChange={(event) => setLocation(event.target.value)} placeholder="Lokasi kegiatan" /></label>
-      {error && <p className="form-error span-two">{error}</p>}
-      <div className="modal-actions span-two"><button type="button" className="button-secondary" onClick={onClose}>Batal</button><button type="submit" className="button-primary"><Check size={15} /> Simpan kegiatan</button></div>
+      {error && <p className="form-error span-two" role="alert">{error}</p>}
+      <div className="modal-actions span-two"><button type="button" className="button-secondary" onClick={onClose}>Batal</button><button type="submit" className="button-primary"><Check size={15} /> {activity ? 'Simpan perubahan' : 'Simpan kegiatan'}</button></div>
     </form>
   </Modal>;
 }
@@ -587,18 +786,20 @@ function BudgetItemModal({ item, onClose, onSave }: { item?: BudgetItem; onClose
   const [error, setError] = useState('');
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!name.trim() || !unit.trim() || plannedVolume <= 0 || unitPrice < 0 || actualVolume < 0) { setError('Periksa nama, satuan, volume, dan harga satuan.'); return; }
-    onSave({ name: name.trim(), categoryId, unit: unit.trim(), plannedVolume, unitPrice, actualVolume });
+    const values: BudgetItemFormValues = { name: name.trim(), categoryId, unit: unit.trim(), plannedVolume, unitPrice, actualVolume };
+    const validationError = validateBudgetItemInput(values);
+    if (validationError) { setError(validationError); return; }
+    onSave(values);
   };
   return <Modal title={item ? 'Edit komponen belanja' : 'Tambah komponen belanja'} description="Pagu komponen dihitung otomatis dari volume dikalikan harga satuan." onClose={onClose}>
     <form className="form-grid" onSubmit={submit}>
       <label className="form-field span-two"><span>Nama komponen <b>*</b></span><input autoFocus value={name} onChange={(event) => setName(event.target.value)} placeholder="Nama barang atau kebutuhan" /></label>
       <label className="form-field span-two"><span>Kategori belanja</span><select value={categoryId} onChange={(event) => setCategoryId(event.target.value as CategoryId)}>{CATEGORY_OPTIONS.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
-      <label className="form-field"><span>Volume rencana</span><input type="number" min="0.01" step="any" value={plannedVolume} onChange={(event) => setPlannedVolume(Number(event.target.value))} /></label>
+      <label className="form-field"><span>Volume rencana</span><input required type="number" min="0.01" max={Number.MAX_SAFE_INTEGER} step="any" value={plannedVolume} onChange={(event) => setPlannedVolume(Number(event.target.value))} /></label>
       <label className="form-field"><span>Satuan</span><input value={unit} onChange={(event) => setUnit(event.target.value)} placeholder="Paket / Unit / Kegiatan" /></label>
-      <label className="form-field"><span>Harga satuan (Rp)</span><input type="number" min="0" step="1000" value={unitPrice} onChange={(event) => setUnitPrice(Number(event.target.value))} /></label>
-      <label className="form-field"><span>Volume aktual</span><input type="number" min="0" step="any" value={actualVolume} onChange={(event) => setActualVolume(Number(event.target.value))} /></label>
-      <div className="calculation-preview span-two"><span>Estimasi pagu komponen</span><strong>{formatCurrency(Math.max(0, plannedVolume) * Math.max(0, unitPrice))}</strong></div>
+      <label className="form-field"><span>Harga satuan (Rp)</span><input required type="number" min="0" max={Number.MAX_SAFE_INTEGER} step="1000" value={unitPrice} onChange={(event) => setUnitPrice(Number(event.target.value))} /></label>
+      <label className="form-field"><span>Volume aktual</span><input required type="number" min="0" max={Number.MAX_SAFE_INTEGER} step="any" value={actualVolume} onChange={(event) => setActualVolume(Number(event.target.value))} /></label>
+      <div className="calculation-preview span-two"><span>Estimasi pagu komponen</span><strong>{formatCurrency(Number.isFinite(plannedVolume * unitPrice) ? plannedVolume * unitPrice : 0)}</strong></div>
       {error && <p className="form-error span-two">{error}</p>}
       <div className="modal-actions span-two"><button type="button" className="button-secondary" onClick={onClose}>Batal</button><button type="submit" className="button-primary"><Check size={15} /> Simpan komponen</button></div>
     </form>
@@ -610,7 +811,7 @@ function PhysicalModal({ item, onClose, onSave }: { item: BudgetItem; onClose: (
   const progress = item.plannedVolume > 0 ? (actualVolume / item.plannedVolume) * 100 : 0;
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (actualVolume < 0) return;
+    if (!Number.isFinite(actualVolume) || actualVolume < 0 || actualVolume > Number.MAX_SAFE_INTEGER) return;
     onSave(actualVolume);
   };
   return <Modal title="Perbarui realisasi fisik" description="Masukkan akumulasi volume yang telah direalisasikan." onClose={onClose}>
