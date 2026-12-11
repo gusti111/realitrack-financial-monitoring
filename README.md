@@ -36,9 +36,11 @@ The project is built with React and TypeScript, with a Supabase-backed account w
 | **Physical realization** | Track planned and actual volumes for each budget component. |
 | **Monthly realization** | Record financial realization by spending category and month. |
 | **Periodic reports** | Review quarterly, semester, and annual summaries. |
-| **Data portability** | Export CSV reports and create or restore validated JSON workspace backups. |
+| **Data portability** | Export CSV reports and create or restore validated JSON workspace backups (5 MB maximum). |
 | **Workspace preferences** | Use responsive layouts and switch between light and dark themes. |
 | **Cloud workspace** | Sign in with email and password, then synchronize a personal workspace to Supabase. |
+| **Account recovery** | Request a password reset and resend a pending signup verification email. |
+| **Printable reports** | Print the annual realization report or save it as PDF from the browser. |
 
 ## Technology
 
@@ -172,7 +174,7 @@ The **RealiTrack Quality Gate** runs on pushes and pull requests targeting `main
 4. A cloud-connected production build.
 5. A separate demo build followed by Playwright Chromium smoke tests.
 
-The cloud-connected production build is uploaded as a GitHub Actions artifact and retained for seven days.
+The cloud-connected production build is uploaded as a GitHub Actions artifact and retained for seven days. Browser tests also cover JSON backup restoration and the report print action. Cloud authentication and persistence still require a real account and email-based verification; demo browser tests do not substitute for that check.
 
 ## Calculation model
 
@@ -196,6 +198,8 @@ RealiTrack includes a foundation for authenticated, account-isolated cloud persi
 | Capability | Current status |
 | --- | --- |
 | Email/password authentication | Implemented in the application |
+| Password reset and signup verification resend | Implemented in the account interface; live email delivery still requires end-to-end verification |
+| Printable annual report | Implemented through the browser print dialog |
 | Per-user cloud workspace | Implemented |
 | Row Level Security | Enabled for workspace ownership |
 | Shared team workspace | Not implemented |
@@ -229,7 +233,8 @@ realitrack-financial-monitoring/
 │   └── schema.sql
 ├── src/
 │   ├── components/
-│   │   └── AuthScreen.tsx
+│   │   ├── AuthScreen.tsx
+│   │   └── PasswordRecoveryScreen.tsx
 │   ├── data/
 │   │   └── demo.ts
 │   ├── lib/
