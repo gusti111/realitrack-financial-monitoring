@@ -1,6 +1,6 @@
 <div align="center">
 
-# RealiTrack
+<img src="assets/realitrack-logo.svg" alt="RealiTrack — Financial Monitoring" width="560" />
 
 ### Budget & Activity Realization Monitoring
 
