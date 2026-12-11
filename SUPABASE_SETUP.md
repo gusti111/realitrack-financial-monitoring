@@ -1,6 +1,6 @@
 # Supabase setup for RealiTrack
 
-RealiTrack is already connected to the Supabase project used for this application. Its frontend defaults point to the project's URL and public publishable key, so a local environment file is not required.
+RealiTrack is connected to its Supabase project. The frontend defaults point to the project's URL and public publishable key, so a local environment file is not required.
 
 ## 1. Database status
 
@@ -8,18 +8,24 @@ The project already has the `public.workspaces` table, three Row Level Security 
 
 Each signed-in user can read, create, and update only the workspace row whose `user_id` matches their authenticated account. Anonymous access is denied.
 
-## 2. Configure email authentication redirect URLs once
+## 2. Apply email authentication redirect URLs through GitHub
 
-Email/password authentication is enabled by default on hosted Supabase projects. Email confirmation is enabled by default on hosted projects, so a new user normally needs to verify their email before signing in.
-
-Open **Supabase Dashboard → Authentication → URL Configuration** and set:
+The Auth URL settings are stored as code in `supabase/config.toml`:
 
 - **Site URL:** `http://localhost:5173`
-- **Redirect URLs:** add `http://localhost:5173/**`
+- **Allowed redirect URL:** `http://localhost:5173/**`
 
-When the application is deployed, add its exact public origin and redirect path to the allowed redirect URLs as well.
+To apply these settings to the connected Supabase project:
 
-This dashboard setting is required because Supabase must know where to return the user after email verification. It cannot be configured by the frontend application.
+1. Create a Supabase personal access token from the Supabase account settings.
+2. In this GitHub repository, open **Settings → Secrets and variables → Actions**.
+3. Add a repository secret named `SUPABASE_ACCESS_TOKEN` and paste the token as its value. Do not put the token in a tracked file, workflow YAML, or chat.
+4. Open **Actions → Sync Supabase Auth URL Configuration → Run workflow** and run it from the `main` branch.
+5. Confirm that the workflow completes successfully. It validates the config, displays the remote config diff in the run log, and applies the Auth URL settings.
+
+The workflow is deliberately manual and restricted to `main`. It changes only the Auth settings declared in `supabase/config.toml`; it does not apply database migrations or change workspace data. If the repository secret is missing, the workflow stops with a clear error before making any remote change.
+
+When a permanent public application URL is selected, add that exact origin and its required redirect path to `additional_redirect_urls` in `supabase/config.toml`, review the diff, and run the workflow again. Do not add a guessed deployment URL.
 
 ## 3. Run RealiTrack
 
