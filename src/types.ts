@@ -8,7 +8,12 @@ export const CATEGORY_OPTIONS = [
   { id: 'travel', name: 'Perjalanan Dinas', short: 'Perjalanan' },
 ] as const;
 
-export type CategoryId = (typeof CATEGORY_OPTIONS)[number]['id'];
+export type CategoryId = string;
+export interface BudgetCategory {
+  id: CategoryId;
+  name: string;
+  short: string;
+}
 export type ActivityStatus = 'Berjalan' | 'Selesai' | 'Draf';
 
 export interface BudgetItem {
@@ -25,6 +30,31 @@ export interface BudgetItem {
   model?: string;
   specifications?: string;
   technicalNotes?: string;
+  issueDescription?: string;
+  followUp?: string;
+}
+
+export interface PurchaseRecord {
+  id: string;
+  budgetItemId: string;
+  categoryId: CategoryId;
+  name: string;
+  specification: string;
+  quantity: number;
+  unitPrice: number;
+  purchaseDate: string;
+  supplier: string;
+  reference: string;
+  notes: string;
+}
+
+export interface ActivityLog {
+  id: string;
+  occurredAt: string;
+  actor: string;
+  action: string;
+  summary: string;
+  activityId?: string;
 }
 
 export interface Activity {
@@ -39,11 +69,20 @@ export interface Activity {
   status: ActivityStatus;
   items: BudgetItem[];
   monthlyRealization: Record<CategoryId, number[]>;
+  manualMonthlyRealization?: Record<CategoryId, number[]>;
+  purchaseRecords?: PurchaseRecord[];
+  reportMonth?: number;
+  signatoryName?: string;
+  signatoryNip?: string;
+  pptkName?: string;
+  pptkNip?: string;
   updatedAt: string;
 }
 
 export interface WorkspaceData {
   activities: Activity[];
+  categories?: BudgetCategory[];
+  logs?: ActivityLog[];
 }
 
-export type ViewKey = 'dashboard' | 'activities' | 'realization' | 'expenses' | 'monthly' | 'reports' | 'settings';
+export type ViewKey = 'dashboard' | 'activities' | 'realization' | 'expenses' | 'purchases' | 'monthly' | 'reports' | 'logs' | 'settings';
