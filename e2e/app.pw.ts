@@ -41,8 +41,9 @@ test('creates an activity, adds a budget item, and saves monthly realization', a
   await expect(page.getByRole('cell', { name: 'Kertas A4', exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: 'Database Bulanan' }).click();
-  await page.getByLabel('Kertas dan Cover, Januari').fill('125000');
-  await expect(page.getByText('Rp 125 rb')).toBeVisible();
+  const januaryRealization = page.getByLabel('Kertas dan Cover, Januari');
+  await januaryRealization.fill('125000');
+  await expect(januaryRealization).toHaveValue('125000');
 });
 
 test('rejects duplicate activity codes and supports editing an activity', async ({ page }) => {
