@@ -98,8 +98,9 @@ test('restores a validated JSON backup and reports the imported workspace', asyn
   });
 
   await expect(page.getByRole('status')).toContainText('Data workspace berhasil dipulihkan');
-  await page.getByRole('button', { name: 'Daftar Kegiatan' }).click();
-  await expect(page.getByText('Kegiatan hasil pemulihan cadangan')).toBeVisible();
+  await page.getByRole('button', { name: /Daftar Kegiatan/ }).click();
+  const activityTable = page.getByRole('region', { name: 'Tabel kegiatan, dapat digulir' });
+  await expect(activityTable.getByText('Kegiatan hasil pemulihan cadangan', { exact: true })).toBeVisible();
 });
 
 
@@ -131,9 +132,11 @@ test('keeps core screens within a mobile viewport without page-level horizontal 
 
   await expectNoHorizontalOverflow();
   await page.getByRole('button', { name: 'Buka menu' }).click();
-  await page.getByRole('button', { name: 'Daftar Kegiatan', exact: true }).click();
+  await expect(page.locator('.sidebar')).toHaveClass(/sidebar-open/);
+  await page.getByRole('button', { name: /Daftar Kegiatan/ }).click();
   await expectNoHorizontalOverflow();
   await page.getByRole('button', { name: 'Buka menu' }).click();
+  await expect(page.locator('.sidebar')).toHaveClass(/sidebar-open/);
   await page.getByRole('button', { name: 'Rekapitulasi', exact: true }).click();
   await expectNoHorizontalOverflow();
 });
