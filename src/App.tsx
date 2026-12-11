@@ -1042,10 +1042,16 @@ function BudgetItemModal({ item, restoreFocus, onClose, onSave }: { item?: Budge
   const [plannedVolume, setPlannedVolume] = useState(item?.plannedVolume ?? 1);
   const [unitPrice, setUnitPrice] = useState(item?.unitPrice ?? 0);
   const [actualVolume, setActualVolume] = useState(item?.actualVolume ?? 0);
+  const [itemCode, setItemCode] = useState(item?.itemCode ?? '');
+  const [productType, setProductType] = useState(item?.productType ?? '');
+  const [brand, setBrand] = useState(item?.brand ?? '');
+  const [model, setModel] = useState(item?.model ?? '');
+  const [specifications, setSpecifications] = useState(item?.specifications ?? '');
+  const [technicalNotes, setTechnicalNotes] = useState(item?.technicalNotes ?? '');
   const [error, setError] = useState('');
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    const values: BudgetItemFormValues = { name: name.trim(), categoryId, unit: unit.trim(), plannedVolume, unitPrice, actualVolume };
+    const values: BudgetItemFormValues = { name: name.trim(), categoryId, unit: unit.trim(), plannedVolume, unitPrice, actualVolume, itemCode: itemCode.trim(), productType: productType.trim(), brand: brand.trim(), model: model.trim(), specifications: specifications.trim(), technicalNotes: technicalNotes.trim() };
     const unchangedLegacyFractionalPrice = Boolean(
       item
       && !Number.isInteger(item.unitPrice)
@@ -1055,10 +1061,18 @@ function BudgetItemModal({ item, restoreFocus, onClose, onSave }: { item?: Budge
     if (validationError) { setError(validationError); return; }
     onSave(values);
   };
-  return <Modal title={item ? 'Edit komponen belanja' : 'Tambah komponen belanja'} description="Pagu komponen dihitung otomatis dari volume dikalikan harga satuan." restoreFocus={restoreFocus} onClose={onClose}>
+  return <Modal title={item ? 'Edit komponen belanja' : 'Tambah komponen belanja'} description="Lengkapi identitas dan spesifikasi barang. Pagu dihitung otomatis dari volume dikalikan harga satuan." restoreFocus={restoreFocus} onClose={onClose}>
     <form className="form-grid" onSubmit={submit}>
       <label className="form-field span-two"><span>Nama komponen <b>*</b></span><input autoFocus value={name} onChange={(event) => setName(event.target.value)} placeholder="Nama barang atau kebutuhan" /></label>
       <label className="form-field span-two"><span>Kategori belanja</span><select value={categoryId} onChange={(event) => setCategoryId(event.target.value as CategoryId)}>{CATEGORY_OPTIONS.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
+      <div className="form-section-title span-two"><strong>Identitas dan spesifikasi barang</strong><span>Isi sesuai kebutuhan; kolom spesifikasi dapat digunakan untuk ukuran, kapasitas, bahan, warna, kompatibilitas, dan standar teknis.</span></div>
+      <label className="form-field"><span>Kode barang / referensi</span><input maxLength={100} value={itemCode} onChange={(event) => setItemCode(event.target.value)} placeholder="Kode internal (opsional)" /></label>
+      <label className="form-field"><span>Jenis barang</span><input maxLength={120} value={productType} onChange={(event) => setProductType(event.target.value)} placeholder="Contoh: Perangkat komputer" /></label>
+      <label className="form-field"><span>Merek</span><input maxLength={120} value={brand} onChange={(event) => setBrand(event.target.value)} placeholder="Merek (jika relevan)" /></label>
+      <label className="form-field"><span>Model / tipe</span><input maxLength={120} value={model} onChange={(event) => setModel(event.target.value)} placeholder="Model atau tipe" /></label>
+      <label className="form-field span-two"><span>Spesifikasi teknis</span><textarea rows={3} maxLength={2000} value={specifications} onChange={(event) => setSpecifications(event.target.value)} placeholder="Contoh: prosesor, RAM, kapasitas penyimpanan, ukuran, bahan, warna, daya, atau detail teknis lain yang relevan." /></label>
+      <label className="form-field span-two"><span>Catatan teknis / kebutuhan khusus</span><textarea rows={2} maxLength={2000} value={technicalNotes} onChange={(event) => setTechnicalNotes(event.target.value)} placeholder="Persyaratan tambahan, kompatibilitas, garansi, atau catatan pemeriksaan." /></label>
+      <div className="form-section-title span-two"><strong>Volume dan anggaran</strong><span>Nilai pagu dihitung otomatis berdasarkan volume rencana dan harga satuan.</span></div>
       <label className="form-field"><span>Volume rencana</span><input required type="number" min="0.01" max={Number.MAX_SAFE_INTEGER} step="any" value={plannedVolume} onChange={(event) => setPlannedVolume(Number(event.target.value))} /></label>
       <label className="form-field"><span>Satuan</span><input value={unit} onChange={(event) => setUnit(event.target.value)} placeholder="Paket / Unit / Kegiatan" /></label>
       <label className="form-field"><span>Harga satuan (Rp)</span><input required type="number" min="0" max={Number.MAX_SAFE_INTEGER} step={item && !Number.isInteger(item.unitPrice) && unitPrice === item.unitPrice ? 'any' : '1'} value={unitPrice} onChange={(event) => setUnitPrice(Number(event.target.value))} /></label>
