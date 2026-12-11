@@ -26,6 +26,10 @@ function isNonNegativeNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= Number.MAX_SAFE_INTEGER;
 }
 
+function isNonNegativeInteger(value: unknown): value is number {
+  return Number.isSafeInteger(value) && (value as number) >= 0;
+}
+
 function isBudgetItem(value: unknown): value is BudgetItem {
   if (!isRecord(value)) return false;
   return isText(value.id, 100)
@@ -36,9 +40,9 @@ function isBudgetItem(value: unknown): value is BudgetItem {
     && Number.isFinite(value.plannedVolume)
     && value.plannedVolume > 0
     && value.plannedVolume <= Number.MAX_SAFE_INTEGER
-    && isNonNegativeNumber(value.unitPrice)
+    && isNonNegativeInteger(value.unitPrice)
     && isNonNegativeNumber(value.actualVolume)
-    && Number.isFinite(value.plannedVolume * value.unitPrice)
+    && Number.isSafeInteger(value.plannedVolume * value.unitPrice)
     && value.plannedVolume * value.unitPrice <= Number.MAX_SAFE_INTEGER
     && Number.isFinite((value.actualVolume / value.plannedVolume) * 100);
 }
@@ -49,7 +53,7 @@ function isMonthlyRealization(value: unknown): value is Activity['monthlyRealiza
     const months = value[categoryId];
     return Array.isArray(months)
       && months.length === 12
-      && months.every(isNonNegativeNumber);
+      && months.every(isNonNegativeInteger);
   });
 }
 
