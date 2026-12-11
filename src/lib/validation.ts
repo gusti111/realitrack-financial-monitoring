@@ -34,6 +34,12 @@ export function validateBudgetItemInput(
   if (!values.name.trim()) return 'Nama komponen wajib diisi.';
   if (values.name.trim().length > 300) return 'Nama komponen maksimal 300 karakter.';
   if (!values.unit.trim() || values.unit.length > 40) return 'Satuan wajib diisi dan maksimal 40 karakter.';
+  if ((values.itemCode ?? '').length > 100) return 'Kode barang maksimal 100 karakter.';
+  if ((values.productType ?? '').length > 120) return 'Jenis barang maksimal 120 karakter.';
+  if ((values.brand ?? '').length > 120) return 'Merek maksimal 120 karakter.';
+  if ((values.model ?? '').length > 120) return 'Model/tipe maksimal 120 karakter.';
+  if ((values.specifications ?? '').length > 2000) return 'Spesifikasi maksimal 2.000 karakter.';
+  if ((values.technicalNotes ?? '').length > 2000) return 'Catatan teknis maksimal 2.000 karakter.';
   if (!Number.isFinite(values.plannedVolume) || values.plannedVolume <= 0 || values.plannedVolume > MAX_SAFE_AMOUNT) {
     return 'Volume rencana harus lebih besar dari nol dan berada dalam batas angka yang aman.';
   }
