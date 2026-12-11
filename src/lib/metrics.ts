@@ -60,7 +60,7 @@ function monthlyForCategory(activity: Activity, categoryId: CategoryId): number[
   return Array.from({ length: 12 }, (_, month) => {
     const monthPurchases = purchases.filter((purchase) => {
       const date = new Date(`${purchase.purchaseDate}T00:00:00`);
-      return !Number.isNaN(date.getTime()) && date.getMonth() === month;
+      return !Number.isNaN(date.getTime()) && date.getFullYear() === activity.fiscalYear && date.getMonth() === month;
     });
     if (monthPurchases.length > 0) {
       return monthPurchases.reduce((total, purchase) => total + purchaseAmount(purchase), 0);
