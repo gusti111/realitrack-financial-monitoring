@@ -1,69 +1,139 @@
-# Supabase setup for RealiTrack
+# Supabase setup
 
-RealiTrack is connected to its Supabase project. The frontend defaults point to the project's URL and public publishable key, so a local environment file is not required.
+This guide documents the Supabase configuration used by RealiTrack v1.2.1.
 
-## 1. Database status
+## 1. Connected project
 
-The project already has the `public.workspaces` table, three Row Level Security (RLS) policies, and explicit grants. The SQL in `supabase/schema.sql` is kept in sync with the deployed table.
+The frontend is preconfigured with the project's public Supabase URL and publishable key. A local `.env.local` file is optional when using the default project.
 
-Each signed-in user can read, create, and update only the workspace row whose `user_id` matches their authenticated account. Anonymous access is denied.
+The browser application uses:
 
-## 2. Apply email authentication redirect URLs through GitHub
+- **Supabase Auth** for email/password registration and sign-in.
+- **PostgreSQL** for cloud workspace persistence.
+- **Row Level Security (RLS)** to restrict each account to its own workspace.
 
-The Auth URL settings are stored as code in `supabase/config.toml`:
+The frontend must contain only a publishable key. Never expose a Supabase secret key or `service_role` key in client code or any `VITE_*` environment variable.
 
-- **Site URL:** `http://localhost:5173`
-- **Allowed redirect URL:** `http://localhost:5173/**`
+## 2. Database and access control
 
-To apply these settings to the connected Supabase project:
+The hosted project already contains `public.workspaces` with the following structure:
 
-1. Create a Supabase personal access token from the Supabase account settings.
-2. In this GitHub repository, open **Settings → Secrets and variables → Actions**.
-3. Add a repository secret named `SUPABASE_ACCESS_TOKEN` and paste the token as its value. Do not put the token in a tracked file, workflow YAML, or chat.
-4. Open **Actions → Sync Supabase Auth URL Configuration → Run workflow** and run it from the `main` branch.
-5. Confirm that the workflow completes successfully. It validates the config, displays the remote config diff in the run log, and applies the Auth URL settings.
+| Column | Type | Description |
+| --- | --- | --- |
+| `user_id` | `uuid` | Primary key referencing `auth.users.id`. |
+| `data` | `jsonb` | Workspace object containing the user's activities. |
+| `updated_at` | `timestamptz` | Last workspace update timestamp. |
 
-The workflow is deliberately manual and restricted to `main`. It changes only the Auth settings declared in `supabase/config.toml`; it does not apply database migrations or change workspace data. If the repository secret is missing, the workflow stops with a clear error before making any remote change.
+RLS is enabled with three ownership policies:
 
-When a permanent public application URL is selected, add that exact origin and its required redirect path to `additional_redirect_urls` in `supabase/config.toml`, review the diff, and run the workflow again. Do not add a guessed deployment URL.
+- **SELECT** — a user can read only the row where `user_id = auth.uid()`.
+- **INSERT** — a user can create only a workspace owned by their authenticated user ID.
+- **UPDATE** — a user can update only their own row, and the ownership value must remain unchanged.
 
-## 3. Run RealiTrack
+Anonymous table access is not granted. The current data model stores one personal workspace per signed-in account; it does not provide a shared team or institutional workspace.
+
+The canonical schema is maintained in [`supabase/schema.sql`](supabase/schema.sql).
+
+## 3. Auth Site URL and redirect allow-list
+
+The checked-in configuration in `supabase/config.toml` currently declares:
+
+| Setting | Development value |
+| --- | --- |
+| Site URL | `http://localhost:5173` |
+| Allowed redirect URL | `http://localhost:5173/**` |
+
+The GitHub Actions workflow named **Sync Supabase Auth URL Configuration** applies only the `site_url` and `uri_allow_list` fields through the Supabase Auth configuration endpoint, then reads the settings back to verify the update. It does not apply database migrations or modify workspace records.
+
+### Required GitHub secret
+
+The workflow reads a repository Actions secret named:
+
+`SUPABASE_ACCESS_TOKEN`
+
+Create a scoped Supabase personal access token for this project with these permissions:
+
+| Permission | Access |
+| --- | --- |
+| **Auth Config** | **Read-write** |
+| **Project Settings** | **Read-write** |
+
+Then add or replace the secret in GitHub:
+
+1. Open the repository's **Settings → Secrets and variables → Actions**.
+2. Create or update `SUPABASE_ACCESS_TOKEN`.
+3. Paste the new token as the secret value and save it.
+4. Open **Actions → Sync Supabase Auth URL Configuration** and run it from `main`, or push a change to `supabase/config.toml` / the workflow file on `main`.
+5. Confirm that the run completes successfully and the verification step passes.
+
+The workflow is restricted to `main`. The access token is supplied through GitHub Secrets and is not stored in the repository. Never paste the token into source code, a committed file, an issue, or a chat.
+
+**Troubleshooting:** If the workflow reports `403` with `Missing required permission(s): auth_config_write`, the token does not have the required Auth Config write permission. Create a scoped token with both permissions listed above, replace the GitHub secret, and rerun the workflow. A successful workflow run is the confirmation that the hosted URL settings match the repository configuration.
+
+When a permanent application URL is selected, add its exact origin and required redirect path to `additional_redirect_urls` in `supabase/config.toml`. Do not guess or add an unverified deployment URL.
+
+## 4. Run RealiTrack locally
+
+Requirements: Node.js 20.19+ or 22.12+ and npm.
 
 ```bash
 npm install
 npm run dev
 ```
 
-Open the local URL printed by Vite (usually `http://localhost:5173`). RealiTrack should open the sign-in screen and connect to Supabase automatically.
+Open the local address printed by Vite, usually `http://localhost:5173`.
 
-Create an account using an email you can access. If email confirmation is enabled, open the verification email and follow its link. Then return to RealiTrack and sign in. The first sign-in creates an empty personal workspace; it does not copy the simulated demo data into the cloud.
+The application opens the RealiTrack account screen. Create an account with an email address you can access. Hosted Supabase projects normally require email confirmation by default:
 
-To migrate local records, export the existing workspace as JSON before switching modes, then import it after signing in from **Pengaturan → Impor cadangan**.
+1. Submit the registration form.
+2. Open the confirmation email and follow its link.
+3. Return to RealiTrack and sign in with the registered account.
 
-## 4. Optional: use another Supabase project
+The first cloud sign-in creates an empty personal workspace. Simulated demo records are not copied into the cloud automatically.
 
-Copy `.env.example` to `.env.local` in the repository root and replace the URL and publishable key. Restart the development server after changing environment values.
+To move existing local records into the cloud, export the workspace as JSON before changing modes, sign in, and use **Pengaturan → Impor cadangan**. Review the imported data before continuing.
 
-Never put a `service_role` or secret key in any `VITE_*` environment variable. Browser code is public. Only a publishable key belongs in the frontend.
+## 5. Optional project override
 
-## 5. Test and demo mode
+To connect a different Supabase project, copy `.env.example` to `.env.local` and replace the values:
+
+```env
+VITE_SUPABASE_URL=https://your-project-ref.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_your_public_key
+```
+
+Restart the Vite development server after editing environment values.
+
+Only a publishable key belongs in browser configuration. Never use a secret or `service_role` key in a `VITE_*` variable.
+
+## 6. Build and test
+
+Run the application checks:
 
 ```bash
 npm run typecheck
 npm test
 npm run build
+```
+
+Build the isolated local demo and run the Chromium browser tests:
+
+```bash
 npm run build:demo
 npx playwright install chromium
 npm run test:e2e
 ```
 
-The regular `npm run build` creates a cloud-connected bundle. The `build:demo` command uses the tracked `.env.demo` file and is intended for isolated browser smoke tests without creating real accounts.
+- `npm run build` creates the cloud-connected production bundle.
+- `npm run build:demo` creates a demo-mode bundle for isolated browser tests.
+- The demo build uses simulated data and should not be used to validate cloud authentication or persistence.
 
-## 6. Current scope and limitations
+## 7. Current scope and operational limitations
 
-- Cloud records are isolated per user, not shared as one organization workspace.
-- There are no administrator/operator/reviewer roles, invitations, or approval workflows yet.
-- The application saves a validated workspace snapshot after a short debounce. Concurrent edits from multiple tabs/devices are last-write-wins; avoid editing the same account simultaneously from multiple devices.
-- The current release does not include an action-level financial audit trail or formal organization-grade controls.
-- Free Supabase projects may pause after a period of low activity. Check current Supabase quotas and policies before relying on the service.
-- Continue exporting JSON backups. Do not use this prototype for confidential production financial data.
+- Cloud workspace data is isolated per account; shared team access is not implemented.
+- Institutional roles, invitations, approval workflows, and action-level audit trails are not implemented.
+- Workspace updates are saved as a validated snapshot after a short debounce.
+- Simultaneous edits from multiple tabs or devices use last-write-wins behavior; there is no conflict-resolution workflow yet.
+- The project has not completed a formal security, operational, or institutional acceptance review.
+- Continue exporting JSON backups. Do not use this portfolio-stage application for confidential production financial records.
+- Review current Supabase plan limits and service policies before relying on hosted availability.
