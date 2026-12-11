@@ -252,9 +252,6 @@ realitrack-financial-monitoring/
 
 - [Design system](DESIGN_SYSTEM.md) — visual tokens, responsive rules, components, and accessibility guidance.
 - [Supabase setup](SUPABASE_SETUP.md) — cloud configuration, authentication, and data notes.
-- [GitHub setup](GITHUB_SETUP.md) — repository workflow and branch conventions.
-- [Free build workflow](FREE_BUILD_WORKFLOW.md) — local development and GitHub Actions workflow.
-- [LinkedIn project entry](LINKEDIN_PROJECT_ENTRY.md) — project description and skills summary.
 
 ## Origin and attribution
 
