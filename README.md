@@ -118,7 +118,7 @@ The application opens its account screen in cloud mode. Email verification and r
 
 ### Configure Supabase Auth URLs
 
-The checked-in development configuration currently uses:
+The checked-in configuration sets the production URL as the default and retains localhost redirects for development:
 
 | Setting | Production value | Local development |
 | --- | --- | --- |
