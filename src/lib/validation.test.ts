@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { validateActivityInput, validateBudgetItemInput, parseNonNegativeNumberInput } from './validation';
+import { validateActivityInput, validateBudgetItemInput, validateCategoryInput, validatePurchaseRecordInput, parseNonNegativeNumberInput } from './validation';
 
 const validActivity = {
   name: 'Laporan kinerja',
@@ -77,5 +77,52 @@ describe('monthly numeric input', () => {
     expect(parseNonNegativeNumberInput('12.5')).toBeNull();
     expect(parseNonNegativeNumberInput('Infinity')).toBeNull();
     expect(parseNonNegativeNumberInput('1e30')).toBeNull();
+  });
+});
+
+
+describe('purchase and category validation', () => {
+  const activity = {
+    id: 'activity-1',
+    code: validActivity.code,
+    name: validActivity.name,
+    program: validActivity.program,
+    fundingSource: validActivity.fundingSource,
+    fiscalYear: 2026,
+    unit: validActivity.unit,
+    location: '',
+    status: 'Berjalan' as const,
+    items: [{ id: 'item-1', ...validItem }],
+    monthlyRealization: { atk: Array(12).fill(0) },
+    updatedAt: new Date().toISOString(),
+  };
+
+  const purchase = {
+    budgetItemId: 'item-1',
+    categoryId: 'atk',
+    name: 'Kertas A4',
+    specification: 'A4 80 gsm',
+    quantity: 2,
+    unitPrice: 75_000,
+    purchaseDate: '2026-04-12',
+    supplier: 'Penyedia',
+    reference: 'KW-001',
+    notes: '',
+  };
+
+  it('accepts valid purchase details and enforces the selected activity year', () => {
+    expect(validatePurchaseRecordInput(purchase, activity)).toBeNull();
+    expect(validatePurchaseRecordInput({ ...purchase, purchaseDate: '2025-04-12' }, activity)).toContain('tahun anggaran');
+  });
+
+  it('rejects purchase records that point to a category mismatch', () => {
+    expect(validatePurchaseRecordInput({ ...purchase, categoryId: 'paper' }, activity)).toContain('tidak cocok');
+  });
+
+  it('rejects duplicate and missing category names', () => {
+    const categories = [{ id: 'atk', name: 'Alat Tulis Kantor', short: 'ATK' }];
+    expect(validateCategoryInput({ name: '  ', short: 'X' }, categories)).toContain('wajib diisi');
+    expect(validateCategoryInput({ name: 'Alat Tulis Kantor', short: 'ATK' }, categories)).toContain('sudah tersedia');
+    expect(validateCategoryInput({ name: 'Konsumsi Rapat', short: 'Rapat' }, categories)).toBeNull();
   });
 });
