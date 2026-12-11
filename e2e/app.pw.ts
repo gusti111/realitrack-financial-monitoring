@@ -101,3 +101,18 @@ test('restores a validated JSON backup and reports the imported workspace', asyn
   await page.getByRole('button', { name: 'Daftar Kegiatan' }).click();
   await expect(page.getByText('Kegiatan hasil pemulihan cadangan')).toBeVisible();
 });
+
+
+test('offers a printable annual report that can be saved as PDF', async ({ page }) => {
+  await page.getByRole('button', { name: 'Rekapitulasi' }).click();
+  const printButton = page.getByRole('button', { name: 'Cetak / simpan PDF' });
+  await expect(printButton).toBeVisible();
+
+  await page.evaluate(() => {
+    window.print = () => {
+      document.documentElement.dataset.printRequested = 'true';
+    };
+  });
+  await printButton.click();
+  await expect(page.locator('html')).toHaveAttribute('data-print-requested', 'true');
+});
