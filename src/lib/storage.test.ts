@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { freshDemoWorkspace } from '../data/demo';
-import { isWorkspaceData } from './storage';
+import { isLocalDemoStorage, isWorkspaceData } from './storage';
+
+describe('workspace storage mode', () => {
+  it('allows demo reset only for local demo storage', () => {
+    expect(isLocalDemoStorage('Penyimpanan lokal')).toBe(true);
+    expect(isLocalDemoStorage('Supabase Cloud')).toBe(false);
+  });
+});
 
 describe('workspace import validation', () => {
   it('accepts a complete workspace fixture', () => {

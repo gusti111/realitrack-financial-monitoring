@@ -44,7 +44,7 @@ import { freshDemoWorkspace } from './data/demo';
 import { formatCompactCurrency, formatCurrency, formatMonth, formatNumber, formatPercent, downloadFile } from './lib/format';
 import { activityMetrics, categoryMetrics, itemBudget, quarterTotals, workspaceCategoryMetrics, workspaceMetrics } from './lib/metrics';
 import { buildCsv } from './lib/csv';
-import { isWorkspaceData, loadWorkspace, replaceWorkspace, saveWorkspace } from './lib/storage';
+import { isLocalDemoStorage, isWorkspaceData, loadWorkspace, replaceWorkspace, saveWorkspace } from './lib/storage';
 import { parseNonNegativeNumberInput, validateActivityInput, validateBudgetItemInput } from './lib/validation';
 import { cloudEnabled, loadCloudWorkspace, saveCloudWorkspace, supabase } from './lib/supabase';
 import { AuthScreen } from './components/AuthScreen';
@@ -430,6 +430,10 @@ function App() {
   };
 
   const handleResetDemo = () => {
+    if (cloudEnabled) {
+      notify('Reset data simulasi hanya tersedia pada mode demo lokal.');
+      return;
+    }
     if (!window.confirm('Kembalikan workspace ke data simulasi awal? Perubahan lokal saat ini akan diganti.')) return;
     const fresh = freshDemoWorkspace();
     setData(fresh);
@@ -845,9 +849,11 @@ function SettingsView({ activityCount, itemCount, darkMode, onTheme, onExportJso
       <div className="settings-row"><div><strong>Ekspor realisasi CSV</strong><span>Unduh data bulanan agar dapat dibuka di spreadsheet.</span></div><button className="button-secondary" onClick={onExportCsv}><FileSpreadsheet size={15} /> Ekspor CSV</button></div>
       <div className="settings-row"><div><strong>Impor cadangan</strong><span>Pulihkan data dari file JSON RealiTrack.</span></div><button className="button-secondary" onClick={onImport}><Upload size={15} /> Impor JSON</button></div>
     </section>
-    <section className="panel settings-panel"><div className="settings-section-head"><div><h3>Data simulasi</h3><p>Kembalikan contoh kegiatan awal untuk kebutuhan demonstrasi.</p></div><div className="settings-icon"><ShieldCheck size={18} /></div></div>
-      <div className="settings-row"><div><strong>Reset workspace demo</strong><span>Perubahan lokal akan diganti dengan data simulasi awal.</span></div><button className="button-danger" onClick={onReset}><Trash2 size={15} /> Reset data demo</button></div>
-    </section>
+    {isLocalDemoStorage(storageMode) && (
+      <section className="panel settings-panel"><div className="settings-section-head"><div><h3>Data simulasi</h3><p>Kembalikan contoh kegiatan awal untuk kebutuhan demonstrasi.</p></div><div className="settings-icon"><ShieldCheck size={18} /></div></div>
+        <div className="settings-row"><div><strong>Reset workspace demo</strong><span>Perubahan lokal akan diganti dengan data simulasi awal.</span></div><button className="button-danger" onClick={onReset}><Trash2 size={15} /> Reset data demo</button></div>
+      </section>
+    )}
     <div className="notice-card"><ShieldCheck size={18} /><div><strong>Catatan penggunaan dan keamanan</strong><p>{storageMode === 'Supabase Cloud' ? 'Workspace cloud dipisahkan berdasarkan akun pengguna dan dibatasi dengan Row Level Security (RLS). Hak akses berbasis peran untuk tim, persetujuan berjenjang, dan audit trail tindakan keuangan belum diterapkan. Gunakan data simulasi sampai proses keamanan dan kebutuhan organisasi divalidasi.' : 'Versi ini berjalan dalam mode demo lokal. Data hanya tersimpan di browser perangkat yang digunakan. Autentikasi, database terpusat, hak akses pengguna, serta audit trail belum aktif. Jangan masukkan data keuangan atau data pribadi yang bersifat rahasia.'}</p></div></div>
   </div>;
 }

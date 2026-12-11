@@ -8,6 +8,10 @@ const MAX_ACTIVITIES = 500;
 const MAX_ITEMS_PER_ACTIVITY = 1_000;
 const MAX_WORKSPACE_BYTES = 5 * 1024 * 1024;
 
+export function isLocalDemoStorage(storageMode: string): boolean {
+  return storageMode === 'Penyimpanan lokal';
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

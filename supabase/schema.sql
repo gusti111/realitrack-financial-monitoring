@@ -7,10 +7,14 @@ create table if not exists public.workspaces (
   updated_at timestamptz not null default now(),
   constraint workspaces_data_is_object check (jsonb_typeof(data) = 'object'),
   constraint workspaces_activities_is_array check (
-    jsonb_typeof(data -> 'activities') = 'array'
+    (jsonb_typeof(data -> 'activities') = 'array') is true
   ),
   constraint workspaces_max_activities check (
-    jsonb_array_length(data -> 'activities') <= 500
+    case
+      when jsonb_typeof(data -> 'activities') = 'array'
+        then jsonb_array_length(data -> 'activities') <= 500
+      else false
+    end
   ),
   constraint workspaces_data_size_limit check (
     octet_length(data::text) <= 5242880
