@@ -79,6 +79,30 @@ describe('workspace import validation', () => {
     expect(isWorkspaceData(workspace)).toBe(false);
   });
 
+  it('rejects aggregate budgets and realization totals beyond safe numeric precision', () => {
+    const budgetOverflow = freshDemoWorkspace();
+    const items = budgetOverflow.activities[0]!.items;
+    if (!items[1]) throw new Error('Two demo budget items are required for this test.');
+    items[0]!.plannedVolume = 1;
+    items[0]!.unitPrice = 5_000_000_000_000_000;
+    items[1].plannedVolume = 1;
+    items[1].unitPrice = 5_000_000_000_000_000;
+    expect(isWorkspaceData(budgetOverflow)).toBe(false);
+
+    const realizationOverflow = freshDemoWorkspace();
+    realizationOverflow.activities[0]!.monthlyRealization.atk[0] = 5_000_000_000_000_000;
+    realizationOverflow.activities[0]!.monthlyRealization.paper[0] = 5_000_000_000_000_000;
+    expect(isWorkspaceData(realizationOverflow)).toBe(false);
+  });
+
+  it('rejects physical progress ratios that overflow numeric precision', () => {
+    const workspace = freshDemoWorkspace();
+    const item = workspace.activities[0]!.items[0]!;
+    item.plannedVolume = Number.MIN_VALUE;
+    item.actualVolume = Number.MAX_SAFE_INTEGER;
+    expect(isWorkspaceData(workspace)).toBe(false);
+  });
+
   it('rejects workspace payloads larger than the 5 MB import limit', () => {
     const workspace = {
       ...freshDemoWorkspace(),
