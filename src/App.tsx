@@ -1076,23 +1076,27 @@ function ActivityLogView({ logs }: { logs: ActivityLog[] }) {
   </section>;
 }
 
-function MonthlyView({ activity, onChange }: { activity: Activity; onChange: (categoryId: CategoryId, monthIndex: number, value: string) => void }) {
-  const categories = categoryMetrics(activity);
+function MonthlyView({ activity, categories: categoryOptions, onChange }: { activity: Activity; categories: BudgetCategory[]; onChange: (categoryId: CategoryId, monthIndex: number, value: string) => void }) {
+  const categories = categoryMetrics(activity, categoryOptions);
   const monthTotals = Array.from({ length: 12 }, (_, month) => categories.reduce((total, category) => total + (category.monthly[month] ?? 0), 0));
   const grandTotal = monthTotals.reduce((total, amount) => total + amount, 0);
+  const purchaseMonthCount = (activity.purchaseRecords ?? []).length;
   return <>
     <section className="detail-banner detail-banner-compact"><div><span className="detail-code">{activity.code}</span><h2>{activity.name}</h2><p>Periode pencatatan tahun {activity.fiscalYear}</p></div><span className="subtle-chip"><CalendarDays size={14} /> 12 periode</span></section>
-    <section className="panel page-panel"><div className="panel-heading"><div><h3>Realisasi keuangan per bulan</h3><p>Masukkan nilai realisasi untuk setiap kategori. Perubahan disimpan otomatis setelah input selesai.</p></div><span className="subtle-chip">Total {formatCompactCurrency(grandTotal)}</span></div>
+    <section className="panel page-panel"><div className="panel-heading"><div><h3>Realisasi keuangan per bulan</h3><p>Nilai transaksi pembelian otomatis mengisi bulan yang sama. Bulan tanpa transaksi dapat diisi manual.</p></div><span className="subtle-chip">Total {formatCompactCurrency(grandTotal)}</span></div>
       <div className="table-scroll monthly-table-scroll"><table className="data-table monthly-table"><thead><tr><th>Kategori belanja</th>{Array.from({ length: 12 }, (_, index) => <th key={index}>{formatMonth(index, true)}</th>)}<th>Total</th></tr></thead><tbody>
-        {categories.map((category) => <tr key={category.categoryId}><td><div className="table-primary">{category.name}</div></td>{category.monthly.map((amount, index) => <td key={index}><input className="month-input" type="number" min="0" max={Number.MAX_SAFE_INTEGER} step="1" value={amount || ''} aria-label={`${category.name}, ${formatMonth(index)}`} placeholder="0" onChange={(event) => onChange(category.categoryId, index, event.target.value)} /></td>)}<td className="strong-cell">{formatCompactCurrency(category.realized)}</td></tr>)}
+        {categories.map((category) => <tr key={category.categoryId}><td><div className="table-primary">{category.name}</div></td>{category.monthly.map((amount, index) => {
+          const tracked = (activity.purchaseRecords ?? []).some((purchase) => purchase.categoryId === category.categoryId && new Date(`${purchase.purchaseDate}T00:00:00`).getMonth() === index);
+          return <td key={index}><input className="month-input" type="number" min="0" max={Number.MAX_SAFE_INTEGER} step="1" value={amount || ''} aria-label={`${category.name}, ${formatMonth(index)}`} placeholder="0" disabled={tracked} title={tracked ? 'Dihitung otomatis dari transaksi pembelian pada bulan ini.' : 'Input manual'} onChange={(event) => onChange(category.categoryId, index, event.target.value)} /></td>;
+        })}<td className="strong-cell">{formatCompactCurrency(category.realized)}</td></tr>)}
         <tr className="table-total-row"><td>TOTAL PER BULAN</td>{monthTotals.map((amount, index) => <td key={index}>{formatCompactCurrency(amount)}</td>)}<td>{formatCompactCurrency(grandTotal)}</td></tr>
-      </tbody></table></div><div className="table-note"><span className="note-dot" /> Angka pada tabel merupakan data simulasi atau input manual, bukan data yang terhubung ke sistem keuangan resmi.</div>
+      </tbody></table></div><div className="table-note"><span className="note-dot" /> {purchaseMonthCount > 0 ? 'Sel yang memiliki transaksi pembelian dikunci agar realisasi tidak dihitung dua kali. Nilai pada bulan lain tetap dapat diisi manual.' : 'Masukkan nilai realisasi bulanan secara manual atau mulai gunakan menu Transaksi Pembelian.'}</div>
     </section>
   </>;
 }
 
-function ReportsView({ activity }: { activity: Activity }) {
-  const categories = categoryMetrics(activity);
+function ReportsView({ activity, categories: categoryOptions }: { activity: Activity; categories: BudgetCategory[] }) {
+  const categories = categoryMetrics(activity, categoryOptions);
   const allMonthly = Array.from({ length: 12 }, (_, month) => categories.reduce((total, category) => total + (category.monthly[month] ?? 0), 0));
   const quarters = quarterTotals(allMonthly);
   const semesters = [allMonthly.slice(0, 6).reduce((sum, amount) => sum + amount, 0), allMonthly.slice(6).reduce((sum, amount) => sum + amount, 0)];
@@ -1101,7 +1105,7 @@ function ReportsView({ activity }: { activity: Activity }) {
   const overBudget = realized > budget;
   return <>
     <section className="detail-banner detail-banner-compact">
-      <div><span className="detail-code">LAPORAN TAHUNAN · {activity.fiscalYear}</span><h2>{activity.name}</h2><p>Rekapitulasi berdasarkan database realisasi bulanan.</p></div>
+      <div><span className="detail-code">LAPORAN TAHUNAN · {activity.fiscalYear}</span><h2>{activity.name}</h2><p>Rekapitulasi berdasarkan database bulanan dan transaksi aktual. Bulan laporan: {formatMonth(activity.reportMonth ?? 0)}.</p></div>
       <div className="report-heading-actions">
         <div className="report-total">
           <span>Serapan anggaran</span>
@@ -1126,10 +1130,11 @@ function ReportsView({ activity }: { activity: Activity }) {
         {categories.map((category) => <tr key={category.categoryId}><td>{category.name}</td><td>{formatCurrency(category.budget)}</td><td>{formatCurrency(category.realized)}</td><td className={category.remaining < 0 ? 'negative-cell' : ''}>{formatCurrency(category.remaining)}</td><td>{formatPercent(category.rate)}</td></tr>)}
       </tbody></table></div>
     </section>
+      <div className="panel page-panel report-signatories"><div className="grid-two"><div><strong>Mengetahui</strong><p>{activity.signatoryName || 'Nama pejabat belum diisi'}</p><small>{activity.signatoryNip ? `NIP. ${activity.signatoryNip}` : 'NIP belum diisi'}</small></div><div><strong>Pejabat Pelaksana Teknis Kegiatan</strong><p>{activity.pptkName || 'Nama PPTK belum diisi'}</p><small>{activity.pptkNip ? `NIP. ${activity.pptkNip}` : 'NIP belum diisi'}</small></div></div></div>
   </>;
 }
 
-function SettingsView({ activityCount, itemCount, darkMode, onTheme, onExportJson, onExportCsv, onImport, onReset, storageMode, syncStatus }: { activityCount: number; itemCount: number; darkMode: boolean; onTheme: () => void; onExportJson: () => void; onExportCsv: () => void; onImport: () => void; onReset: () => void; storageMode: string; syncStatus: 'local' | 'loading' | 'saving' | 'saved' | 'error' }) {
+function SettingsView({ activityCount, itemCount, darkMode, onTheme, onExportJson, onExportCsv, onExportExcel, onImport, onReset, storageMode, syncStatus }: { activityCount: number; itemCount: number; darkMode: boolean; onTheme: () => void; onExportJson: () => void; onExportCsv: () => void; onExportExcel: () => void; onImport: () => void; onReset: () => void; storageMode: string; syncStatus: 'local' | 'loading' | 'saving' | 'saved' | 'error' }) {
   return <div className="settings-layout">
     <section className="panel settings-panel"><div className="settings-section-head"><div><h3>Preferensi tampilan</h3><p>Sesuaikan tampilan workspace.</p></div><div className="settings-icon"><Sun size={18} /></div></div>
       <div className="settings-row"><div><strong>Tema aplikasi</strong><span>Pilih tampilan terang atau gelap.</span></div><button className="button-secondary" onClick={onTheme}>{darkMode ? <Sun size={15} /> : <Moon size={15} />}{darkMode ? 'Mode terang' : 'Mode gelap'}</button></div>
@@ -1139,6 +1144,7 @@ function SettingsView({ activityCount, itemCount, darkMode, onTheme, onExportJso
       {storageMode === 'Supabase Cloud' && <div className="settings-row"><div><strong>Status sinkronisasi</strong><span>{syncStatus === 'saved' ? 'Data terakhir berhasil disimpan.' : syncStatus === 'saving' ? 'Perubahan sedang disimpan.' : syncStatus === 'error' ? 'Periksa koneksi dan konfigurasi database.' : 'Menghubungkan ke database.'}</span></div><span className={`sync-status sync-${syncStatus}`}>{syncStatus.toUpperCase()}</span></div>}
       <div className="settings-row"><div><strong>Ekspor seluruh data</strong><span>Unduh cadangan workspace dalam format JSON.</span></div><button className="button-secondary" onClick={onExportJson}><CloudDownload size={15} /> Cadangkan data</button></div>
       <div className="settings-row"><div><strong>Ekspor realisasi CSV</strong><span>Unduh data bulanan agar dapat dibuka di spreadsheet.</span></div><button className="button-secondary" onClick={onExportCsv}><FileSpreadsheet size={15} /> Ekspor CSV</button></div>
+      <div className="settings-row"><div><strong>Ekspor laporan Excel multi-sheet</strong><span>Ringkasan, realisasi, rincian pembelian per kategori, database bulanan, rekapitulasi, dan riwayat.</span></div><button className="button-secondary" onClick={onExportExcel}><FileSpreadsheet size={15} /> Ekspor Excel</button></div>
       <div className="settings-row"><div><strong>Impor cadangan</strong><span>Pulihkan data dari file JSON RealiTrack.</span></div><button className="button-secondary" onClick={onImport}><Upload size={15} /> Impor JSON</button></div>
     </section>
     {isLocalDemoStorage(storageMode) && (
