@@ -48,6 +48,7 @@ import { isWorkspaceData, loadWorkspace, replaceWorkspace, saveWorkspace } from 
 import { parseNonNegativeNumberInput, validateActivityInput, validateBudgetItemInput } from './lib/validation';
 import { cloudEnabled, loadCloudWorkspace, saveCloudWorkspace, supabase } from './lib/supabase';
 import { AuthScreen } from './components/AuthScreen';
+import { PasswordRecoveryScreen } from './components/PasswordRecoveryScreen';
 
 const NAV_ITEMS: { key: ViewKey; label: string; icon: LucideIcon; group: string }[] = [
   { key: 'dashboard', label: 'Ringkasan', icon: LayoutDashboard, group: 'WORKSPACE' },
@@ -79,13 +80,17 @@ const defaultMonthly = (): Record<CategoryId, number[]> => Object.fromEntries(
 function App() {
   const [data, setData] = useState<WorkspaceData>(() => loadWorkspace());
   const [session, setSession] = useState<import('@supabase/supabase-js').Session | null>(null);
+  const [passwordRecovery, setPasswordRecovery] = useState(false);
   const [authChecked, setAuthChecked] = useState(!cloudEnabled);
   const [cloudReady, setCloudReady] = useState(!cloudEnabled);
   const [cloudOwnerId, setCloudOwnerId] = useState<string | null>(null);
   const [cloudReloadKey, setCloudReloadKey] = useState(0);
   const [cloudError, setCloudError] = useState('');
   const [syncStatus, setSyncStatus] = useState<'local' | 'loading' | 'saving' | 'saved' | 'error'>('local');
+  const [importing, setImporting] = useState(false);
   const cloudSaveQueueRef = useRef<Promise<void>>(Promise.resolve());
+  const cloudSaveTimerRef = useRef<number | null>(null);
+  const skipNextCloudSaveRef = useRef(false);
   const [view, setView] = useState<ViewKey>('dashboard');
   const [selectedActivityId, setSelectedActivityId] = useState<string>(() => data.activities[0]?.id ?? '');
   const [dashboardYear, setDashboardYear] = useState<number>(() => data.activities[0]?.fiscalYear ?? new Date().getFullYear());
@@ -106,7 +111,9 @@ function App() {
   useEffect(() => {
     if (!cloudEnabled || !supabase) return;
     let active = true;
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (event === 'PASSWORD_RECOVERY') setPasswordRecovery(true);
+      if (event === 'SIGNED_OUT') setPasswordRecovery(false);
       setSession(nextSession);
       setAuthChecked(true);
     });
@@ -152,10 +159,15 @@ function App() {
 
   useEffect(() => {
     if (cloudEnabled) {
+      if (skipNextCloudSaveRef.current) {
+        skipNextCloudSaveRef.current = false;
+        return;
+      }
       const userId = session?.user.id;
       if (!userId || !cloudReady || cloudOwnerId !== userId) return;
       let active = true;
       const timer = window.setTimeout(() => {
+        cloudSaveTimerRef.current = null;
         setSyncStatus('saving');
         const request = cloudSaveQueueRef.current
           .catch(() => undefined)
@@ -171,9 +183,11 @@ function App() {
           setCloudError(error instanceof Error ? error.message : 'Perubahan belum berhasil disinkronkan.');
         });
       }, 700);
+      cloudSaveTimerRef.current = timer;
       return () => {
         active = false;
         window.clearTimeout(timer);
+        if (cloudSaveTimerRef.current === timer) cloudSaveTimerRef.current = null;
       };
     }
     if (!saveWorkspace(data)) {
@@ -360,7 +374,8 @@ function App() {
   };
 
   const handleImport = async (file?: File) => {
-    if (!file) return;
+    if (!file || importing) return;
+    setImporting(true);
     try {
       if (file.size > 5 * 1024 * 1024) {
         throw new Error('Ukuran file melebihi batas 5 MB.');
@@ -369,15 +384,47 @@ function App() {
       if (!isWorkspaceData(parsed)) {
         throw new Error('File tidak valid atau tidak sesuai dengan format RealiTrack.');
       }
-      if (!cloudEnabled) replaceWorkspace(parsed);
+      if (cloudEnabled) {
+        const userId = session?.user.id;
+        if (!userId || !cloudReady || cloudOwnerId !== userId) {
+          throw new Error('Workspace belum siap. Tunggu hingga sinkronisasi selesai, lalu ulangi impor.');
+        }
+
+        if (cloudSaveTimerRef.current !== null) {
+          window.clearTimeout(cloudSaveTimerRef.current);
+          cloudSaveTimerRef.current = null;
+        }
+
+        setSyncStatus('saving');
+        const saveRequest = cloudSaveQueueRef.current
+          .catch(() => undefined)
+          .then(() => saveCloudWorkspace(userId, parsed));
+        cloudSaveQueueRef.current = saveRequest;
+        try {
+          await saveRequest;
+          setCloudError('');
+          setSyncStatus('saved');
+        } catch (error) {
+          setSyncStatus('error');
+          setCloudError(error instanceof Error ? error.message : 'Impor belum berhasil disimpan ke cloud.');
+          throw error;
+        }
+        skipNextCloudSaveRef.current = true;
+      } else {
+        replaceWorkspace(parsed);
+      }
+
       const nextData = parsed;
       setData(nextData);
       setSelectedActivityId(nextData.activities[0]?.id ?? '');
       setDashboardYear(nextData.activities[0]?.fiscalYear ?? new Date().getFullYear());
-      notify('Data workspace berhasil dipulihkan.');
+      notify(cloudEnabled
+        ? 'Data workspace berhasil dipulihkan dan tersimpan ke cloud.'
+        : 'Data workspace berhasil dipulihkan pada browser ini.');
     } catch (error) {
       notify(error instanceof Error ? error.message : 'File tidak dapat dibaca.');
     } finally {
+      setImporting(false);
       if (importRef.current) importRef.current.value = '';
     }
   };
@@ -395,6 +442,9 @@ function App() {
 
   if (cloudEnabled && !authChecked) return <CloudLoadingScreen message="Memeriksa sesi akun..." />;
   if (cloudEnabled && authChecked && !session) return <AuthScreen />;
+  if (cloudEnabled && passwordRecovery && session) {
+    return <PasswordRecoveryScreen onComplete={() => setPasswordRecovery(false)} />;
+  }
   if (cloudEnabled && session && (!cloudReady || cloudOwnerId !== session.user.id)) {
     return <CloudLoadingScreen
       message={cloudError || 'Mengambil data workspace dari database...'}
@@ -551,6 +601,7 @@ function App() {
       {modal?.type === 'item' && selectedActivity && <BudgetItemModal item={modal.item} restoreFocus={modalOpenerRef.current} onClose={() => setModal(null)} onSave={(values) => handleSaveItem(values, modal.item?.id)} />}
       {modal?.type === 'physical' && <PhysicalModal item={modal.item} restoreFocus={modalOpenerRef.current} onClose={() => setModal(null)} onSave={(value) => handleSavePhysical(modal.item.id, value)} />}
       {cloudError && cloudReady && <div className="cloud-error-banner" role="alert"><span>{cloudError}</span><button onClick={() => setCloudReloadKey((value) => value + 1)}>Coba muat ulang</button></div>}
+      {importing && <div className="cloud-import-overlay" role="status" aria-live="polite"><div><span className="import-spinner" aria-hidden="true" /><strong>Mengimpor cadangan</strong><span>Memvalidasi dan menyimpan workspace. Jangan tutup halaman ini.</span></div></div>}
       {toast && <div className="toast-message" role="status" aria-live="polite" aria-atomic="true"><span><Check size={15} /></span>{toast}</div>}
     </div>
   );
@@ -751,8 +802,21 @@ function ReportsView({ activity }: { activity: Activity }) {
   const semesters = [allMonthly.slice(0, 6).reduce((sum, amount) => sum + amount, 0), allMonthly.slice(6).reduce((sum, amount) => sum + amount, 0)];
   const budget = categories.reduce((sum, category) => sum + category.budget, 0);
   const realized = allMonthly.reduce((sum, amount) => sum + amount, 0);
+  const overBudget = realized > budget;
   return <>
-    <section className="detail-banner detail-banner-compact"><div><span className="detail-code">LAPORAN TAHUNAN · {activity.fiscalYear}</span><h2>{activity.name}</h2><p>Rekapitulasi berdasarkan database realisasi bulanan.</p></div><div className="report-total"><span>Serapan anggaran</span><strong>{formatPercent(budget > 0 ? (realized / budget) * 100 : 0)}</strong></div></section>
+    <section className="detail-banner detail-banner-compact">
+      <div><span className="detail-code">LAPORAN TAHUNAN · {activity.fiscalYear}</span><h2>{activity.name}</h2><p>Rekapitulasi berdasarkan database realisasi bulanan.</p></div>
+      <div className="report-heading-actions">
+        <div className="report-total">
+          <span>Serapan anggaran</span>
+          <strong className={overBudget ? 'negative-cell' : ''}>{formatPercent(budget > 0 ? (realized / budget) * 100 : 0)}</strong>
+          {overBudget && <span className="report-overrun-note" role="status">Melebihi pagu sebesar {formatCurrency(realized - budget)}.</span>}
+        </div>
+        <button className="button-secondary report-print-button" type="button" onClick={() => window.print()}>
+          <FileSpreadsheet size={15} /> Cetak / simpan PDF
+        </button>
+      </div>
+    </section>
     <section className="metric-grid metric-grid-three"><MetricCard label="Pagu satu tahun" value={formatCompactCurrency(budget)} note="Akumulasi pagu komponen" icon={Wallet} tone="blue" /><MetricCard label="Realisasi sampai saat ini" value={formatCompactCurrency(realized)} note="Akumulasi 12 bulan" icon={CircleDollarSign} tone="green" /><MetricCard label="Sisa anggaran" value={formatCompactCurrency(budget - realized)} note="Belum terealisasi" icon={ArrowDownRight} tone="amber" /></section>
     <section className="panel page-panel"><div className="panel-heading"><div><h3>Rekapitulasi triwulan dan semester</h3><p>Nilai dihitung otomatis dari database bulanan.</p></div><span className="subtle-chip">Tahun {activity.fiscalYear}</span></div>
       <div className="table-scroll" role="region" aria-label="Tabel data, dapat digulir secara horizontal" tabIndex={0}><table className="data-table reports-table"><thead><tr><th>Periode</th><th>Rincian bulan</th><th>Realisasi</th><th>Proporsi tahunan</th></tr></thead><tbody>

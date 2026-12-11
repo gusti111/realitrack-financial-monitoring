@@ -9,6 +9,8 @@ The frontend is preconfigured with the project's public Supabase URL and publish
 The browser application uses:
 
 - **Supabase Auth** for email/password registration and sign-in.
+- Account recovery through email reset links, including the password update screen.
+- Resending an email confirmation when signup requires verification.
 - **PostgreSQL** for cloud workspace persistence.
 - **Row Level Security (RLS)** to restrict each account to its own workspace.
 
@@ -87,11 +89,14 @@ The application opens the RealiTrack account screen. Create an account with an e
 
 1. Submit the registration form.
 2. Open the confirmation email and follow its link.
-3. Return to RealiTrack and sign in with the registered account.
+3. When signup remains unverified, use **Kirim ulang email verifikasi** on the account screen when needed.
+4. Return to RealiTrack and sign in with the registered account.
+
+For an existing account, use **Lupa kata sandi?** on the sign-in screen. Follow the emailed recovery link, enter the new password, and return to the workspace. Email delivery and redirect behavior still depend on hosted Supabase Auth configuration and the email provider.
 
 The first cloud sign-in creates an empty personal workspace. Simulated demo records are not copied into the cloud automatically.
 
-To move existing local records into the cloud, export the workspace as JSON before changing modes, sign in, and use **Pengaturan → Impor cadangan**. Review the imported data before continuing.
+To move existing local records into the cloud, export the workspace as JSON before changing modes, sign in, and use **Pengaturan → Impor cadangan**. Workspace JSON is limited to 5 MB. In cloud mode, the interface waits for the Supabase write to succeed before confirming the import; a failed write leaves the currently displayed workspace unchanged.
 
 ## 5. Optional project override
 
@@ -135,5 +140,7 @@ npm run test:e2e
 - Workspace updates are saved as a validated snapshot after a short debounce.
 - Simultaneous edits from multiple tabs or devices use last-write-wins behavior; there is no conflict-resolution workflow yet.
 - The project has not completed a formal security, operational, or institutional acceptance review.
+- Annual reports can be printed or saved as PDF through the browser print dialog; the PDF layout is generated client-side.
+- Hosted email recovery, signup verification, and cross-account isolation still require a real-user end-to-end test. Automated browser tests use demo mode and cannot verify hosted email delivery.
 - Continue exporting JSON backups. Do not use this portfolio-stage application for confidential production financial records.
 - Review current Supabase plan limits and service policies before relying on hosted availability.

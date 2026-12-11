@@ -79,3 +79,64 @@ test('persists the selected theme across reloads and restores focus after closin
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(addActivityButton).toBeFocused();
 });
+
+
+test('restores a validated JSON backup and reports the imported workspace', async ({ page }) => {
+  await page.getByRole('button', { name: 'Pengaturan', exact: true }).click();
+  const payload = await page.evaluate(() => {
+    const raw = localStorage.getItem('realitrack.workspace.v1');
+    if (!raw) throw new Error('Demo workspace was not initialized.');
+    const data = JSON.parse(raw);
+    data.activities[0].name = 'Kegiatan hasil pemulihan cadangan';
+    return JSON.stringify(data);
+  });
+
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'realitrack-backup.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(payload, 'utf-8'),
+  });
+
+  await expect(page.getByRole('status')).toContainText('Data workspace berhasil dipulihkan');
+  await page.getByRole('button', { name: /Daftar Kegiatan/ }).click();
+  const activityTable = page.getByRole('region', { name: 'Tabel kegiatan, dapat digulir' });
+  await expect(activityTable.getByText('Kegiatan hasil pemulihan cadangan', { exact: true })).toBeVisible();
+});
+
+
+test('offers a printable annual report that can be saved as PDF', async ({ page }) => {
+  await page.getByRole('button', { name: 'Rekapitulasi' }).click();
+  const printButton = page.getByRole('button', { name: 'Cetak / simpan PDF' });
+  await expect(printButton).toBeVisible();
+
+  await page.evaluate(() => {
+    window.print = () => {
+      document.documentElement.dataset.printRequested = 'true';
+    };
+  });
+  await printButton.click();
+  await expect(page.locator('html')).toHaveAttribute('data-print-requested', 'true');
+});
+
+
+test('keeps core screens within a mobile viewport without page-level horizontal overflow', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+
+  const expectNoHorizontalOverflow = async () => {
+    const widths = await page.evaluate(() => ({
+      viewport: document.documentElement.clientWidth,
+      document: document.documentElement.scrollWidth,
+    }));
+    expect(widths.document).toBeLessThanOrEqual(widths.viewport);
+  };
+
+  await expectNoHorizontalOverflow();
+  await page.getByRole('button', { name: 'Buka menu' }).click();
+  await expect(page.locator('.sidebar')).toHaveClass(/sidebar-open/);
+  await page.getByRole('button', { name: /Daftar Kegiatan/ }).click();
+  await expectNoHorizontalOverflow();
+  await page.getByRole('button', { name: 'Buka menu' }).click();
+  await expect(page.locator('.sidebar')).toHaveClass(/sidebar-open/);
+  await page.getByRole('button', { name: 'Rekapitulasi', exact: true }).click();
+  await expectNoHorizontalOverflow();
+});

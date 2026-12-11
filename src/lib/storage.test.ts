@@ -71,4 +71,12 @@ describe('workspace import validation', () => {
     workspace.activities[0]!.items[0]!.unitPrice = Number.MAX_SAFE_INTEGER * 2;
     expect(isWorkspaceData(workspace)).toBe(false);
   });
+
+  it('rejects workspace payloads larger than the 5 MB import limit', () => {
+    const workspace = {
+      ...freshDemoWorkspace(),
+      unexpectedPayload: 'x'.repeat(5 * 1024 * 1024),
+    };
+    expect(isWorkspaceData(workspace)).toBe(false);
+  });
 });
