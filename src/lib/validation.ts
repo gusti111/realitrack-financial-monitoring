@@ -10,6 +10,18 @@ export type PurchaseRecordInput = Omit<PurchaseRecord, 'id'>;
 
 const MAX_SAFE_AMOUNT = Number.MAX_SAFE_INTEGER;
 
+export function isValidIsoDate(value: string): boolean {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  if (!match) return false;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  return date.getUTCFullYear() === year
+    && date.getUTCMonth() === month - 1
+    && date.getUTCDate() === day;
+}
+
 export function validateActivityInput(values: ActivityInput, existingCodes: readonly string[] = []): string | null {
   if (!values.name.trim()) return 'Nama kegiatan wajib diisi.';
   if (values.name.trim().length > 300) return 'Nama kegiatan maksimal 300 karakter.';
@@ -81,10 +93,10 @@ export function validatePurchaseRecordInput(
   if (!Number.isSafeInteger(values.unitPrice) || values.unitPrice < 0 || values.unitPrice > MAX_SAFE_AMOUNT) {
     return 'Harga beli satuan harus berupa rupiah bulat dan tidak boleh negatif.';
   }
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(values.purchaseDate) || Number.isNaN(Date.parse(`${values.purchaseDate}T00:00:00`))) {
+  if (!isValidIsoDate(values.purchaseDate)) {
     return 'Tanggal pembelian tidak valid.';
   }
-  if (new Date(`${values.purchaseDate}T00:00:00`).getFullYear() !== activity.fiscalYear) {
+  if (Number(values.purchaseDate.slice(0, 4)) !== activity.fiscalYear) {
     return `Tanggal transaksi harus berada pada tahun anggaran ${activity.fiscalYear}.`;
   }
   if (values.supplier.length > 200) return 'Nama penyedia maksimal 200 karakter.';
