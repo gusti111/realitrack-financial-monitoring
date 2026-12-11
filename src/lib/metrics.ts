@@ -29,15 +29,20 @@ export function purchaseAmount(purchase: PurchaseRecord): number {
   return Number.isFinite(amount) && amount <= Number.MAX_SAFE_INTEGER ? amount : 0;
 }
 
+function belongsToActivityYear(activity: Activity, purchase: PurchaseRecord): boolean {
+  const date = new Date(`${purchase.purchaseDate}T00:00:00`);
+  return !Number.isNaN(date.getTime()) && date.getFullYear() === activity.fiscalYear;
+}
+
 export function itemActualVolume(activity: Activity, item: Activity['items'][number]): number {
-  const linked = (activity.purchaseRecords ?? []).filter((purchase) => purchase.budgetItemId === item.id);
+  const linked = (activity.purchaseRecords ?? []).filter((purchase) => purchase.budgetItemId === item.id && belongsToActivityYear(activity, purchase));
   if (linked.length === 0) return nonNegativeFinite(item.actualVolume);
   return linked.reduce((total, purchase) => total + nonNegativeFinite(purchase.quantity), 0);
 }
 
 export function itemRealizedAmount(activity: Activity, item: Activity['items'][number]): number {
   return (activity.purchaseRecords ?? [])
-    .filter((purchase) => purchase.budgetItemId === item.id)
+    .filter((purchase) => purchase.budgetItemId === item.id && belongsToActivityYear(activity, purchase))
     .reduce((total, purchase) => total + purchaseAmount(purchase), 0);
 }
 
