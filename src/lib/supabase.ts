@@ -95,7 +95,11 @@ export async function saveCloudWorkspace(
       }
       throw new Error(`Data belum tersinkronisasi: ${error.message}`);
     }
-    return Number(data.revision);
+    const revision = Number(data?.revision);
+    if (!Number.isSafeInteger(revision) || revision !== 1) {
+      throw new Error('Database tidak mengembalikan versi awal workspace yang valid.');
+    }
+    return revision;
   }
 
   if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 1 || expectedRevision >= 2_147_483_647) {
