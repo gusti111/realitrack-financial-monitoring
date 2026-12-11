@@ -4,7 +4,7 @@
 
 RealiTrack is a responsive web application prototype for tracking activity budgets, physical progress, monthly financial realization, and periodic summaries. It is designed as a portfolio project with a typed domain model and a modular frontend architecture.
 
-> **Current release: v1.1.0 local demo prototype.** All sample figures are illustrative, not official financial data. Workspace data is stored in the current browser using `localStorage`. This is not a production financial system and must not be used to store confidential or personal information.
+> **Current release: v1.2.0.** RealiTrack supports local demo mode and optional per-account cloud storage using Supabase Auth + PostgreSQL. Without Supabase environment variables it remains in local demo mode. Sample figures are illustrative, not official financial data. This is a portfolio-stage application, not an approved government financial system.
 
 ## Technology stack
 
@@ -13,6 +13,7 @@ RealiTrack is a responsive web application prototype for tracking activity budge
 - **Vite 8** — development server and production bundler.
 - **Lucide React** — consistent interface iconography.
 - **CSS** — custom design tokens, responsive layout, and light/dark themes.
+- **Supabase** — optional email/password authentication and PostgreSQL workspace persistence with Row Level Security (RLS).
 - **Vitest** — tests for core financial calculations and storage validation.
 
 ## Features
@@ -29,6 +30,9 @@ RealiTrack is a responsive web application prototype for tracking activity budge
 - Responsive desktop, tablet, and mobile layouts.
 - Light and dark display themes.
 - Demo workspace with clearly identified simulated records.
+- Optional account sign-in and account-isolated cloud workspace.
+- Automatic cloud save with a visible synchronization state.
+- JSON export/import for workspace backup and migration.
 
 ## Design system and handoff
 
@@ -41,10 +45,14 @@ RealiTrack is a responsive web application prototype for tracking activity budge
 
 Requirements: Node.js 20.19+ or 22.12+ and npm.
 
+Local demo mode works without a backend configuration:
+
 ```bash
 npm install
 npm run dev
 ```
+
+To enable authentication and cloud persistence, follow [SUPABASE_SETUP.md](SUPABASE_SETUP.md). Copy `.env.example` to `.env.local`, fill in the Supabase Project URL and publishable key, then restart the Vite development server. The SQL setup in `supabase/schema.sql` must be applied once to the Supabase project.
 
 Open the local URL printed by Vite (usually `http://localhost:5173`).
 
@@ -100,14 +108,17 @@ Monthly financial records are maintained separately from physical volume. This a
 
 This version is intentionally local-first. `localStorage` is useful for a demonstrable prototype, but it is not a secure database and does not synchronize across devices. Client-side state must never be treated as an authorization boundary.
 
-Before production use, implement:
+Cloud mode adds Supabase email/password authentication, an account-scoped PostgreSQL workspace row, and RLS policies that restrict each signed-in user to their own workspace. The public browser bundle contains only the Supabase publishable key; never place a service-role key in a `VITE_*` variable.
 
-1. A backend API and managed relational database (PostgreSQL is a suitable option).
-2. Server-side authentication, authorization, and role-based access control.
-3. Password hashing, secure session management, CSRF protections, input validation, and rate limiting.
-4. Server-side audit logs and data validation for every financial mutation.
-5. Database migrations, automated integration tests, backups, and deployment monitoring.
-6. Formal approval of financial formulas and report formats with the intended organization.
+Still required before any operational/production use:
+
+1. Role-based access for administrators, operators, reviewers, and read-only users.
+2. Server-side, action-level audit trail and approval workflow for financial changes.
+3. Stronger database-side schema constraints and conflict handling for simultaneous edits.
+4. Automated integration tests against an isolated Supabase project, backups, and monitoring.
+5. Security review and formal approval of financial formulas and report formats with the intended organization.
+
+Cloud persistence is per account, not a shared team workspace. RLS isolates users; it does not yet define institutional roles.
 
 ## Portfolio and attribution note
 
@@ -115,7 +126,7 @@ This release is a substantial rewrite of the supplied HTML/CSS/JavaScript protot
 
 ## Role positioning
 
-This project demonstrates experience with React, TypeScript, data modeling, reusable UI components, responsive design, client-side persistence, financial calculations, CSV handling, JSON validation, and testable domain logic. It does not yet demonstrate a production backend, database, or authentication implementation.
+This project demonstrates React, TypeScript, Supabase Auth, PostgreSQL, Row Level Security, data modeling, responsive UI, financial calculations, CSV handling, JSON validation, and testable domain logic. The cloud backend is a portfolio-stage implementation; institutional RBAC, approval flow, and action-level audit trail remain out of scope for this release.
 
 
 ## Automated quality checks
