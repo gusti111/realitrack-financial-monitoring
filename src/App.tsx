@@ -90,6 +90,7 @@ function App() {
   const [importing, setImporting] = useState(false);
   const cloudSaveQueueRef = useRef<Promise<void>>(Promise.resolve());
   const cloudSaveTimerRef = useRef<number | null>(null);
+  const cloudRevisionRef = useRef<{ userId: string; revision: number | null } | null>(null);
   const skipNextCloudSaveRef = useRef(false);
   const [view, setView] = useState<ViewKey>('dashboard');
   const [selectedActivityId, setSelectedActivityId] = useState<string>(() => data.activities[0]?.id ?? '');
@@ -133,19 +134,23 @@ function App() {
     if (!cloudEnabled) return;
     const userId = session?.user.id;
     if (!authChecked || !userId) {
+      cloudRevisionRef.current = null;
       setCloudReady(false);
       setCloudOwnerId(null);
       return;
     }
     let active = true;
+    cloudRevisionRef.current = null;
     setCloudReady(false);
     setSyncStatus('loading');
     setCloudError('');
-    void loadCloudWorkspace(userId).then((nextData) => {
+    void loadCloudWorkspace(userId).then((snapshot) => {
       if (!active) return;
-      setData(nextData);
-      setSelectedActivityId(nextData.activities[0]?.id ?? '');
-      setDashboardYear(nextData.activities[0]?.fiscalYear ?? new Date().getFullYear());
+      cloudRevisionRef.current = { userId, revision: snapshot.revision };
+      skipNextCloudSaveRef.current = true;
+      setData(snapshot.data);
+      setSelectedActivityId(snapshot.data.activities[0]?.id ?? '');
+      setDashboardYear(snapshot.data.activities[0]?.fiscalYear ?? new Date().getFullYear());
       setCloudOwnerId(userId);
       setCloudReady(true);
       setSyncStatus('saved');
@@ -171,7 +176,13 @@ function App() {
         setSyncStatus('saving');
         const request = cloudSaveQueueRef.current
           .catch(() => undefined)
-          .then(() => saveCloudWorkspace(userId, data));
+          .then(async () => {
+            const expectedRevision = cloudRevisionRef.current?.userId === userId
+              ? cloudRevisionRef.current.revision
+              : null;
+            const revision = await saveCloudWorkspace(userId, data, expectedRevision);
+            cloudRevisionRef.current = { userId, revision };
+          });
         cloudSaveQueueRef.current = request;
         void request.then(() => {
           if (!active) return;
@@ -398,7 +409,13 @@ function App() {
         setSyncStatus('saving');
         const saveRequest = cloudSaveQueueRef.current
           .catch(() => undefined)
-          .then(() => saveCloudWorkspace(userId, parsed));
+          .then(async () => {
+            const expectedRevision = cloudRevisionRef.current?.userId === userId
+              ? cloudRevisionRef.current.revision
+              : null;
+            const revision = await saveCloudWorkspace(userId, parsed, expectedRevision);
+            cloudRevisionRef.current = { userId, revision };
+          });
         cloudSaveQueueRef.current = saveRequest;
         try {
           await saveRequest;
@@ -604,7 +621,13 @@ function App() {
       )}
       {modal?.type === 'item' && selectedActivity && <BudgetItemModal item={modal.item} restoreFocus={modalOpenerRef.current} onClose={() => setModal(null)} onSave={(values) => handleSaveItem(values, modal.item?.id)} />}
       {modal?.type === 'physical' && <PhysicalModal item={modal.item} restoreFocus={modalOpenerRef.current} onClose={() => setModal(null)} onSave={(value) => handleSavePhysical(modal.item.id, value)} />}
-      {cloudError && cloudReady && <div className="cloud-error-banner" role="alert"><span>{cloudError}</span><button onClick={() => setCloudReloadKey((value) => value + 1)}>Coba muat ulang</button></div>}
+      {cloudError && cloudReady && <div className="cloud-error-banner" role="alert">
+        <span>{cloudError}</span>
+        <button onClick={() => {
+          const confirmed = window.confirm('Muat ulang data terbaru dari cloud? Perubahan lokal yang belum tersinkronisasi akan diganti. Ekspor cadangan JSON terlebih dahulu bila masih membutuhkannya.');
+          if (confirmed) setCloudReloadKey((value) => value + 1);
+        }}>Muat data cloud terbaru</button>
+      </div>}
       {importing && <div className="cloud-import-overlay" role="status" aria-live="polite"><div><span className="import-spinner" aria-hidden="true" /><strong>Mengimpor cadangan</strong><span>Memvalidasi dan menyimpan workspace. Jangan tutup halaman ini.</span></div></div>}
       {toast && <div className="toast-message" role="status" aria-live="polite" aria-atomic="true"><span><Check size={15} /></span>{toast}</div>}
     </div>
