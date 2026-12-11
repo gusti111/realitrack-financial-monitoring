@@ -40,7 +40,7 @@ The project is built with React and TypeScript, with a Supabase-backed account w
 | **Periodic reports** | Review quarterly, semester, and annual summaries with reporting month and signatory information. | 
 | **Activity history** | Browse a client-side history of workspace changes with timestamp, actor, action, and summary. |
 | **Data portability** | Export CSV reports, an Excel-compatible multi-sheet workbook, and create or restore validated JSON workspace backups (5 MB maximum). |
-| **Workspace preferences** | Use responsive layouts and switch between light and dark themes. |
+| **Workspace preferences** | Use responsive layouts, switch between light and dark themes, and enjoy restrained page, card, chart, modal, and interaction motion with reduced-motion support. |
 | **PWA and offline continuity** | Install the application and reopen cached assets; previously loaded cloud workspace data can be read and edited on that same device from an account-scoped cache, with revision-checked retry when connectivity returns. |
 | **Cloud workspace** | Sign in with email and password, then synchronize a personal workspace to Supabase. |
 | **Account recovery** | Request a password reset and resend a pending signup verification email. |
