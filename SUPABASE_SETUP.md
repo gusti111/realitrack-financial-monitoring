@@ -39,12 +39,14 @@ The canonical schema is maintained in [`supabase/schema.sql`](supabase/schema.sq
 
 ## 3. Auth Site URL and redirect allow-list
 
-The checked-in configuration in `supabase/config.toml` currently declares:
+The checked-in configuration in `supabase/config.toml` declares the production GitHub Pages URL and local development redirects:
 
-| Setting | Development value |
-| --- | --- |
-| Site URL | `http://localhost:5173` |
-| Allowed redirect URL | `http://localhost:5173/**` |
+| Setting | Production value | Local development |
+| --- | --- | --- |
+| Site URL | `https://gusti111.github.io/realitrack-financial-monitoring/` | `http://localhost:5173` |
+| Allowed redirect URL | `https://gusti111.github.io/realitrack-financial-monitoring/**` | `http://localhost:5173/**` and `http://127.0.0.1:5173/**` |
+
+The production bundle is served under the repository path. Email verification, resend-verification, and password-recovery redirects use Vite's base URL so they return to the application instead of the domain root.
 
 The GitHub Actions workflow named **Sync Supabase Auth URL Configuration** applies only the `site_url` and `uri_allow_list` fields through the Supabase Auth configuration endpoint, then reads the settings back to verify the update. It does not apply database migrations or modify workspace records.
 
@@ -73,7 +75,7 @@ The workflow is restricted to `main`. The access token is supplied through GitHu
 
 **Troubleshooting:** If the workflow reports `403` with `Missing required permission(s): auth_config_write`, the token does not have the required Auth Config write permission. Create a scoped token with both permissions listed above, replace the GitHub secret, and rerun the workflow. A successful workflow run is the confirmation that the hosted URL settings match the repository configuration.
 
-When a permanent application URL is selected, add its exact origin and required redirect path to `additional_redirect_urls` in `supabase/config.toml`. Do not guess or add an unverified deployment URL.
+The current production URL is the GitHub Pages project URL listed above. Update `supabase/config.toml` and the hosted Auth settings together if the deployment URL changes.
 
 ## 4. Run RealiTrack locally
 
@@ -112,7 +114,17 @@ Restart the Vite development server after editing environment values.
 
 Only a publishable key belongs in browser configuration. Never use a secret or `service_role` key in a `VITE_*` variable.
 
-## 6. Build and test
+## 6. GitHub Pages deployment
+
+The repository deploys through the `deploy` job in `.github/workflows/ci.yml`:
+
+1. The `quality` job runs dependency audit, TypeScript checks, unit tests, cloud and demo builds, and Chromium browser tests.
+2. The production cloud build is uploaded as `realitrack-cloud-dist`.
+3. Only a successful push to `main` downloads that artifact and deploys it to the `github-pages` environment.
+
+For first-time setup, open **Repository Settings → Pages → Build and deployment** and choose **GitHub Actions** as the source. The Pages deployment job requires `pages: write` and `id-token: write` permissions, which are scoped to that job.
+
+## 7. Build and test
 
 Run the application checks:
 
@@ -134,7 +146,7 @@ npm run test:e2e
 - `npm run build:demo` creates a demo-mode bundle for isolated browser tests.
 - The demo build uses simulated data and should not be used to validate cloud authentication or persistence.
 
-## 7. Current scope and operational limitations
+## 8. Current scope and operational limitations
 
 - Cloud workspace data is isolated per account; shared team access is not implemented.
 - Institutional roles, invitations, approval workflows, and action-level audit trails are not implemented.
