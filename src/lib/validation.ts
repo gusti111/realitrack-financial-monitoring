@@ -84,6 +84,9 @@ export function validatePurchaseRecordInput(
   if (!/^\d{4}-\d{2}-\d{2}$/.test(values.purchaseDate) || Number.isNaN(Date.parse(`${values.purchaseDate}T00:00:00`))) {
     return 'Tanggal pembelian tidak valid.';
   }
+  if (new Date(`${values.purchaseDate}T00:00:00`).getFullYear() !== activity.fiscalYear) {
+    return `Tanggal transaksi harus berada pada tahun anggaran ${activity.fiscalYear}.`;
+  }
   if (values.supplier.length > 200) return 'Nama penyedia maksimal 200 karakter.';
   if (values.reference.length > 120) return 'Nomor bukti maksimal 120 karakter.';
   if (values.notes.length > 1000) return 'Catatan transaksi maksimal 1.000 karakter.';
