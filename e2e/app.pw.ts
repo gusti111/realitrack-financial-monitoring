@@ -158,7 +158,7 @@ test('keeps core screens within mobile, tablet, and desktop viewports', async ({
       if (width <= 980) {
         await page.getByRole('button', { name: 'Buka menu' }).click();
       }
-      await page.getByRole('button', { name: label, exact: true }).click();
+      await page.locator('.side-navigation').getByRole('button').filter({ hasText: label }).click();
       await expectNoHorizontalOverflow();
 
       if (label === 'Daftar Kegiatan') {
