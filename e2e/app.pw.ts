@@ -46,6 +46,26 @@ test('creates an activity, adds a budget item, and saves monthly realization', a
   await expect(januaryRealization).toHaveValue('125000');
 });
 
+test('can edit a legacy component while preserving its fractional unit price', async ({ page }) => {
+  await page.evaluate(() => {
+    const raw = localStorage.getItem('realitrack.workspace.v1');
+    if (!raw) throw new Error('Demo workspace was not initialized.');
+    const data = JSON.parse(raw);
+    data.activities[0].items[0].unitPrice = 850000.5;
+    localStorage.setItem('realitrack.workspace.v1', JSON.stringify(data));
+  });
+  await page.reload();
+
+  await page.getByRole('button', { name: 'Rincian Belanja', exact: true }).click();
+  await page.getByRole('button', { name: 'Edit Alat tulis dan perlengkapan administrasi' }).click();
+  const unitPrice = page.getByLabel('Harga satuan (Rp)');
+  await expect(unitPrice).toHaveValue('850000.5');
+  await page.getByRole('button', { name: 'Simpan komponen' }).click();
+
+  await expect(page.getByRole('status')).toContainText('Komponen belanja diperbarui.');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+});
+
 test('rejects duplicate activity codes and supports editing an activity', async ({ page }) => {
   await page.getByRole('button', { name: 'Daftar Kegiatan' }).click();
   await page.getByRole('button', { name: 'Tambah kegiatan' }).click();
