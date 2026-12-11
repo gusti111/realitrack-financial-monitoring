@@ -176,6 +176,7 @@ function App() {
       .then((snapshot) => {
       if (!active || !snapshot || cloudSaveGenerationRef.current !== loadGeneration) return;
       cloudRevisionRef.current = { userId, revision: snapshot.revision };
+      writeCloudCache(userId, snapshot.data, snapshot.revision);
       skipNextCloudSaveRef.current = true;
       setData(snapshot.data);
       setSelectedActivityId(snapshot.data.activities[0]?.id ?? '');
@@ -185,6 +186,23 @@ function App() {
       setSyncStatus('saved');
     }).catch((error: unknown) => {
       if (!active) return;
+      const cached = readCloudCache(userId);
+      if (cached) {
+        cloudRevisionRef.current = { userId, revision: cached.revision };
+        skipNextCloudSaveRef.current = true;
+        setData(cached.data);
+        setSelectedActivityId(cached.data.activities[0]?.id ?? '');
+        setDashboardYear(cached.data.activities[0]?.fiscalYear ?? new Date().getFullYear());
+        setCloudOwnerId(userId);
+        setCloudReady(true);
+        setSyncStatus('error');
+        setCloudError(
+          navigator.onLine
+            ? 'Database cloud belum dapat dijangkau. Data dari cache perangkat dimuat; perubahan akan ditolak bila versi cloud sudah berubah.'
+            : 'Mode offline aktif. Data terakhir yang pernah dimuat tersedia pada perangkat ini; perubahan disimpan lokal dan akan dicoba sinkronkan saat online.',
+        );
+        return;
+      }
       setCloudError(error instanceof Error ? error.message : 'Data cloud tidak dapat dimuat.');
       setSyncStatus('error');
     });
@@ -199,6 +217,15 @@ function App() {
       }
       const userId = session?.user.id;
       if (!userId || !cloudReady || cloudOwnerId !== userId) return;
+      const cachedRevision = cloudRevisionRef.current?.userId === userId
+        ? cloudRevisionRef.current.revision
+        : null;
+      writeCloudCache(userId, data, cachedRevision);
+      if (!navigator.onLine) {
+        setSyncStatus('error');
+        setCloudError('Mode offline aktif. Perubahan tersimpan di cache perangkat, tetapi belum dikirim ke server. Sinkronisasi akan dicoba kembali saat koneksi pulih.');
+        return;
+      }
       let active = true;
       const saveGeneration = cloudSaveGenerationRef.current;
       const timer = window.setTimeout(() => {
@@ -216,6 +243,7 @@ function App() {
             const revision = await saveCloudWorkspace(userId, data, expectedRevision);
             if (cloudSaveGenerationRef.current === saveGeneration) {
               cloudRevisionRef.current = { userId, revision };
+              writeCloudCache(userId, data, revision);
             }
           });
         cloudSaveQueueRef.current = request;
@@ -239,7 +267,13 @@ function App() {
     if (!saveWorkspace(data)) {
       setToast('Penyimpanan browser gagal. Ekspor cadangan JSON agar perubahan tidak hilang.');
     }
-  }, [data, session?.user.id, cloudReady, cloudOwnerId]);
+  }, [data, session?.user.id, cloudReady, cloudOwnerId, onlineEpoch]);
+  useEffect(() => {
+    const handleOnline = () => setOnlineEpoch((value) => value + 1);
+    window.addEventListener('online', handleOnline);
+    return () => window.removeEventListener('online', handleOnline);
+  }, []);
+
   useEffect(() => {
     document.documentElement.dataset.theme = darkMode ? 'dark' : 'light';
     try {
@@ -431,6 +465,7 @@ function App() {
     if (!supabase) return;
     const { error } = await supabase.auth.signOut();
     if (error) notify(`Tidak dapat keluar: ${error.message}`);
+    else if (session?.user.id) clearCloudCache(session.user.id);
   };
 
   const handleImport = async (file?: File) => {
