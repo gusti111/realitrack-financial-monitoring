@@ -38,6 +38,12 @@ function isBudgetItem(value: unknown): value is BudgetItem {
     && value.plannedVolume <= Number.MAX_SAFE_INTEGER
     && isNonNegativeNumber(value.unitPrice)
     && isNonNegativeNumber(value.actualVolume)
+    && (value.itemCode === undefined || isText(value.itemCode, 100, true))
+    && (value.productType === undefined || isText(value.productType, 120, true))
+    && (value.brand === undefined || isText(value.brand, 120, true))
+    && (value.model === undefined || isText(value.model, 120, true))
+    && (value.specifications === undefined || isText(value.specifications, 2000, true))
+    && (value.technicalNotes === undefined || isText(value.technicalNotes, 2000, true))
     && Number.isFinite(value.plannedVolume * value.unitPrice)
     && value.plannedVolume * value.unitPrice <= Number.MAX_SAFE_INTEGER
     && Number.isFinite((value.actualVolume / value.plannedVolume) * 100);
