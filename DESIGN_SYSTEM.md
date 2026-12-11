@@ -100,3 +100,16 @@ Use semantic tokens rather than hard-coded colors for new components. Check colo
 - Do not imply authentication, role permissions, server audit logs, or multi-device synchronization while the app remains local-first.
 - Validate every imported JSON backup before accepting it.
 - Treat financial formulas as provisional until approved by the intended organization.
+
+
+## Interaction and layout refinement (2026-12)
+
+The current UI keeps the established navy/blue administrative identity and focuses on reducing friction rather than introducing new workflows.
+
+- Navigation uses a visible active state, larger click targets, and a keyboard skip link to the main content.
+- Decorative controls without a working destination (the placeholder help action and empty notification action) are omitted.
+- Dashboard metrics, panels, and tables use consistent spacing, readable numeric emphasis, and restrained elevation.
+- Forms use clearer labels, larger controls, and a stable action area in longer dialogs.
+- Mobile layouts prioritize the current page title, compact activity selection, two-column metrics, and one-column forms.
+- Motion remains subtle and respects `prefers-reduced-motion`.
+- Existing data entry fields, calculations, local storage behavior, and reporting workflows are unchanged.
