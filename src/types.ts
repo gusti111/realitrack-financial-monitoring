@@ -8,6 +8,12 @@ export const CATEGORY_OPTIONS = [
   { id: 'travel', name: 'Perjalanan Dinas', short: 'Perjalanan' },
 ] as const;
 
+export const UNIT_OPTIONS = [
+  'pcs', 'buah', 'unit', 'set', 'paket', 'lusin', 'rim', 'box',
+  'bungkus', 'botol', 'liter', 'ml', 'kg', 'gram', 'meter', 'cm',
+  'roll', 'lembar', 'batang', 'pasang', 'karung', 'hari', 'orang', 'kegiatan',
+] as const;
+
 export type CategoryId = string;
 export interface BudgetCategory {
   id: CategoryId;

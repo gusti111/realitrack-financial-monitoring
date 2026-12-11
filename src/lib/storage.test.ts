@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { freshDemoWorkspace } from '../data/demo';
 import { CATEGORY_OPTIONS } from '../types';
-import { isLocalDemoStorage, isWorkspaceData } from './storage';
+import { createInitialWorkspace, isLocalDemoStorage, isWorkspaceData } from './storage';
+
+describe('workspace initialization', () => {
+  it('starts with an empty workspace in production and demo data only in demo mode', () => {
+    expect(createInitialWorkspace(false)).toEqual({ activities: [] });
+    expect(createInitialWorkspace(true)).toEqual(freshDemoWorkspace());
+  });
+});
 
 describe('workspace storage mode', () => {
   it('allows demo reset only for local demo storage', () => {

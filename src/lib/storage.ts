@@ -1,7 +1,9 @@
 import { CATEGORY_OPTIONS, type Activity, type ActivityStatus, type BudgetCategory, type BudgetItem, type PurchaseRecord, type WorkspaceData } from '../types';
 import { freshDemoWorkspace } from '../data/demo';
+import { isValidIsoDate } from './validation';
 
 const STORAGE_KEY = 'realitrack.workspace.v1';
+const RECOVERY_KEY = 'realitrack.workspace.recovery.v1';
 const ACTIVITY_STATUSES: ActivityStatus[] = ['Berjalan', 'Selesai', 'Draf'];
 const MAX_ACTIVITIES = 500;
 const MAX_ITEMS_PER_ACTIVITY = 1_000;
@@ -9,6 +11,18 @@ const MAX_PURCHASES_PER_ACTIVITY = 5_000;
 const MAX_CATEGORIES = 50;
 const MAX_LOGS = 1_000;
 const MAX_WORKSPACE_BYTES = 5 * 1024 * 1024;
+
+export function createInitialWorkspace(demoMode = import.meta.env.VITE_REALITRACK_DEMO_MODE === 'true'): WorkspaceData {
+  return demoMode ? freshDemoWorkspace() : { activities: [] };
+}
+
+function preserveInvalidWorkspace(raw: string): void {
+  try {
+    if (!localStorage.getItem(RECOVERY_KEY)) localStorage.setItem(RECOVERY_KEY, raw);
+  } catch {
+    // Recovery copy is best-effort; the application must remain usable if storage is full.
+  }
+}
 
 export function isLocalDemoStorage(storageMode: string): boolean {
   return storageMode === 'Penyimpanan lokal';
@@ -83,9 +97,7 @@ function isPurchaseRecord(value: unknown, items: readonly BudgetItem[], category
   const item = typeof value.budgetItemId === 'string' && value.budgetItemId
     ? items.find((entry) => entry.id === value.budgetItemId)
     : undefined;
-  const validDate = typeof value.purchaseDate === 'string'
-    && /^\d{4}-\d{2}-\d{2}$/.test(value.purchaseDate)
-    && !Number.isNaN(Date.parse(`${value.purchaseDate}T00:00:00`));
+  const validDate = typeof value.purchaseDate === 'string' && isValidIsoDate(value.purchaseDate);
   const amount = Number(value.quantity) * Number(value.unitPrice);
   return isText(value.id, 100)
     && isText(value.budgetItemId, 100, true)
@@ -96,7 +108,7 @@ function isPurchaseRecord(value: unknown, items: readonly BudgetItem[], category
     && isNonNegativeNumber(value.quantity)
     && isNonNegativeNumber(value.unitPrice)
     && validDate
-    && new Date(`${String(value.purchaseDate)}T00:00:00`).getFullYear() === fiscalYear
+    && Number(String(value.purchaseDate).slice(0, 4)) === fiscalYear
     && isText(value.supplier, 200, true)
     && isText(value.reference, 120, true)
     && isText(value.notes, 1000, true)
@@ -202,13 +214,17 @@ export function isWorkspaceData(value: unknown): value is WorkspaceData {
 }
 
 export function loadWorkspace(): WorkspaceData {
+  let raw: string | null = null;
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return freshDemoWorkspace();
+    raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return createInitialWorkspace();
     const parsed: unknown = JSON.parse(raw);
-    return isWorkspaceData(parsed) ? parsed : freshDemoWorkspace();
+    if (isWorkspaceData(parsed)) return parsed;
+    preserveInvalidWorkspace(raw);
+    return createInitialWorkspace();
   } catch {
-    return freshDemoWorkspace();
+    if (raw) preserveInvalidWorkspace(raw);
+    return createInitialWorkspace();
   }
 }
 

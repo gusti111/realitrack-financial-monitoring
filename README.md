@@ -33,7 +33,7 @@ The project is built with React and TypeScript. Its default production mode stor
 | **Dashboard** | Budget overview, financial realization, remaining balance, absorption, and physical progress indicators. |
 | **Activity management** | Create, edit, and remove activities with fiscal year, program, funding source, work unit, report month, location, signatory, and PPTK details. |
 | **Budget components** | Organize planned items and costs by built-in or custom categories, including item reference, product type, brand, model, technical specifications, and technical notes. |
-| **Procurement ledger** | Record each purchase with date, item specification, quantity, unit price, supplier, and receipt/reference number; optionally link it to a budget component. | 
+| **Procurement ledger** | Record each purchase with date, quantity, unit (pcs, buah, liter, lusin, and other common units), unit price, supplier, and receipt/reference number; linked purchases use the budget component's unit. | 
 | **Physical and financial realization** | Linked purchase quantities and values feed component-level physical and financial realization automatically. Unlinked legacy/manual entries remain supported. |
 | **Issue tracking** | Record implementation issues and follow-up actions per budget component. |
 | **Monthly realization** | Record monthly figures manually when no purchase transaction exists; months containing purchases are calculated from the ledger to prevent duplicate entry. |

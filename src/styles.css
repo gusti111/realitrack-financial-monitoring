@@ -1114,3 +1114,18 @@ body { text-rendering: optimizeLegibility; }
     transform: none !important;
   }
 }
+
+
+/* Keyboard focus parity for controls that also support pointer interaction. */
+textarea:focus-visible,
+a:focus-visible,
+.table-scroll:focus-visible {
+  outline: 3px solid rgba(83, 125, 235, .72);
+  outline-offset: 2px;
+}
+
+:root[data-theme='dark'] textarea:focus-visible,
+:root[data-theme='dark'] a:focus-visible,
+:root[data-theme='dark'] .table-scroll:focus-visible {
+  outline-color: rgba(145, 171, 255, .9);
+}
