@@ -4,7 +4,7 @@
 
 RealiTrack is a responsive web application prototype for tracking activity budgets, physical progress, monthly financial realization, and periodic summaries. It is designed as a portfolio project with a typed domain model and a modular frontend architecture.
 
-> **Current release: v1.2.0.** RealiTrack supports local demo mode and optional per-account cloud storage using Supabase Auth + PostgreSQL. Without Supabase environment variables it remains in local demo mode. Sample figures are illustrative, not official financial data. This is a portfolio-stage application, not an approved government financial system.
+> **Current release: v1.2.1.** RealiTrack is preconfigured to connect to its Supabase Auth + PostgreSQL project by default. A separate demo build remains available for tests. Sample figures are illustrative, not official financial data. This is a portfolio-stage application, not an approved government financial system.
 
 ## Technology stack
 
@@ -13,7 +13,7 @@ RealiTrack is a responsive web application prototype for tracking activity budge
 - **Vite 8** — development server and production bundler.
 - **Lucide React** — consistent interface iconography.
 - **CSS** — custom design tokens, responsive layout, and light/dark themes.
-- **Supabase** — optional email/password authentication and PostgreSQL workspace persistence with Row Level Security (RLS).
+- **Supabase** — email/password authentication and PostgreSQL workspace persistence with Row Level Security (RLS).
 - **Vitest** — tests for core financial calculations and storage validation.
 
 ## Features
@@ -30,7 +30,7 @@ RealiTrack is a responsive web application prototype for tracking activity budge
 - Responsive desktop, tablet, and mobile layouts.
 - Light and dark display themes.
 - Demo workspace with clearly identified simulated records.
-- Optional account sign-in and account-isolated cloud workspace.
+- Account sign-in and account-isolated cloud workspace.
 - Automatic cloud save with a visible synchronization state.
 - JSON export/import for workspace backup and migration.
 
@@ -45,16 +45,16 @@ RealiTrack is a responsive web application prototype for tracking activity budge
 
 Requirements: Node.js 20.19+ or 22.12+ and npm.
 
-Local demo mode works without a backend configuration:
+The repository is preconfigured for the connected RealiTrack Supabase project. No manual environment-variable setup is needed:
 
 ```bash
 npm install
 npm run dev
 ```
 
-To enable authentication and cloud persistence, follow [SUPABASE_SETUP.md](SUPABASE_SETUP.md). Copy `.env.example` to `.env.local`, fill in the Supabase Project URL and publishable key, then restart the Vite development server. The SQL setup in `supabase/schema.sql` must be applied once to the Supabase project.
+Open the local URL printed by Vite (usually `http://localhost:5173`). The sign-in screen connects to Supabase automatically. Before registering the first account, configure the local URL under **Authentication → URL Configuration** as described in [SUPABASE_SETUP.md](SUPABASE_SETUP.md).
 
-Open the local URL printed by Vite (usually `http://localhost:5173`).
+To override the connected project, copy `.env.example` to `.env.local` and replace the public URL and publishable key. `npm run build:demo` creates a local demo-mode bundle for browser testing.
 
 ## Quality checks
 
@@ -62,10 +62,11 @@ Open the local URL printed by Vite (usually `http://localhost:5173`).
 npm run typecheck
 npm test
 npm run build
-npm run preview
+npm run build:demo
+npm run test:e2e
 ```
 
-The current GitHub Actions verification workflow has successfully completed dependency installation, typechecking, tests, and the Vite production build.
+Every push runs the cloud-connected production build and a separate demo-mode Chromium test build.
 
 ## Project structure
 
@@ -77,6 +78,11 @@ realitrack/
 ├── tsconfig.app.json
 ├── tsconfig.node.json
 ├── vite.config.ts
+├── supabase/
+│   └── schema.sql
+├── .env.example
+├── .env.demo
+├── SUPABASE_SETUP.md
 └── src/
     ├── App.tsx
     ├── main.tsx
@@ -86,9 +92,9 @@ realitrack/
     ├── data/
     │   └── demo.ts
     └── lib/
+        ├── supabase.ts
         ├── format.ts
         ├── metrics.ts
-        ├── metrics.test.ts
         ├── storage.test.ts
         └── storage.ts
 ```
@@ -106,9 +112,7 @@ Monthly financial records are maintained separately from physical volume. This a
 
 ## Data and security boundaries
 
-This version is intentionally local-first. `localStorage` is useful for a demonstrable prototype, but it is not a secure database and does not synchronize across devices. Client-side state must never be treated as an authorization boundary.
-
-Cloud mode adds Supabase email/password authentication, an account-scoped PostgreSQL workspace row, and RLS policies that restrict each signed-in user to their own workspace. The public browser bundle contains only the Supabase publishable key; never place a service-role key in a `VITE_*` variable.
+Cloud mode uses Supabase email/password authentication, an account-scoped PostgreSQL workspace row, and RLS policies that restrict each signed-in user to their own workspace. The browser bundle contains only the Supabase publishable key; never place a service-role key in a `VITE_*` variable.
 
 Still required before any operational/production use:
 
@@ -128,9 +132,8 @@ This release is a substantial rewrite of the supplied HTML/CSS/JavaScript protot
 
 This project demonstrates React, TypeScript, Supabase Auth, PostgreSQL, Row Level Security, data modeling, responsive UI, financial calculations, CSV handling, JSON validation, and testable domain logic. The cloud backend is a portfolio-stage implementation; institutional RBAC, approval flow, and action-level audit trail remain out of scope for this release.
 
-
 ## Automated quality checks
 
-Every push to a branch and every pull request targeting `main` runs the RealiTrack Quality Gate. The workflow checks TypeScript, executes the Vitest suite, runs an npm dependency audit for high-severity findings, and produces a Vite production build. A successful build is retained as a GitHub Actions artifact for seven days so it can be inspected without publishing the site.
+Every push to a branch and every pull request targeting `main` runs the RealiTrack Quality Gate. The workflow checks TypeScript, executes the Vitest suite, runs an npm dependency audit for high-severity findings, creates a cloud-connected production build, and then executes Chromium tests against an isolated demo-mode build. Production bundles are retained as GitHub Actions artifacts for seven days.
 
-The current application remains a local-first demo. A successful CI run verifies the source build and covered unit tests; it does not replace manual browser testing or prove that the prototype is ready for real financial operations. Activity records, component budgets, monthly entries, and display preferences are stored in the current browser. Export a JSON backup regularly before clearing browser data or changing devices.
+The cloud-connected application synchronizes authenticated records to Supabase. Export a JSON backup regularly before clearing browser data or changing devices.
