@@ -23,6 +23,21 @@ describe('workspace import validation', () => {
     expect(isWorkspaceData(workspace)).toBe(false);
   });
 
+  it('rejects fractional rupiah values while allowing fractional physical volumes', () => {
+    const fractionalPrice = freshDemoWorkspace();
+    fractionalPrice.activities[0]!.items[0]!.unitPrice = 125000.5;
+    expect(isWorkspaceData(fractionalPrice)).toBe(false);
+
+    const fractionalRealization = freshDemoWorkspace();
+    fractionalRealization.activities[0]!.monthlyRealization.atk[0] = 125000.5;
+    expect(isWorkspaceData(fractionalRealization)).toBe(false);
+
+    const fractionalVolume = freshDemoWorkspace();
+    fractionalVolume.activities[0]!.items[0]!.plannedVolume = 1.5;
+    fractionalVolume.activities[0]!.items[0]!.unitPrice = 1000;
+    expect(isWorkspaceData(fractionalVolume)).toBe(true);
+  });
+
   it('rejects negative and non-finite financial values', () => {
     const negativeWorkspace = freshDemoWorkspace();
     const firstItem = negativeWorkspace.activities[0]?.items[0];
