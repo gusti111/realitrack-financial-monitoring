@@ -62,6 +62,14 @@ describe('financial metrics', () => {
     expect(Number.isFinite(activityMetrics(activity).physicalRate)).toBe(true);
   });
 
+  it('keeps physical progress finite for extreme volume ratios', () => {
+    const activity = freshDemoWorkspace().activities[0]!;
+    activity.items[0]!.plannedVolume = Number.MIN_VALUE;
+    activity.items[0]!.actualVolume = Number.MAX_SAFE_INTEGER;
+
+    expect(Number.isFinite(activityMetrics(activity).physicalRate)).toBe(true);
+  });
+
   it('does not overflow component budgets for extreme finite values', () => {
     const item = freshDemoWorkspace().activities[0]!.items[0]!;
     item.plannedVolume = 1e308;

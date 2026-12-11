@@ -41,6 +41,14 @@ describe('budget item input validation', () => {
     expect(validateBudgetItemInput({ ...validItem, unitPrice: -1 })).toContain('Harga satuan');
   });
 
+  it('rejects physical progress ratios that cannot be represented safely', () => {
+    expect(validateBudgetItemInput({
+      ...validItem,
+      plannedVolume: Number.MIN_VALUE,
+      actualVolume: Number.MAX_SAFE_INTEGER,
+    })).toContain('Perbandingan volume');
+  });
+
   it('rejects non-finite inputs and multiplication overflow', () => {
     expect(validateBudgetItemInput({ ...validItem, unitPrice: Number.POSITIVE_INFINITY })).toContain('Harga satuan');
     expect(validateBudgetItemInput({ ...validItem, plannedVolume: 1e12, unitPrice: 1e12 })).toContain('melebihi batas');

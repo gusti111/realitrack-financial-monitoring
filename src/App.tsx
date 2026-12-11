@@ -257,20 +257,27 @@ function App() {
     setSearch('');
   };
 
-  const updateActivity = (activityId: string, updater: (activity: Activity) => Activity) => {
-    setData((current) => ({
-      ...current,
-      activities: current.activities.map((activity) => activity.id === activityId ? updater(activity) : activity),
-    }));
+  const updateActivity = (activityId: string, updater: (activity: Activity) => Activity): boolean => {
+    const nextData: WorkspaceData = {
+      ...data,
+      activities: data.activities.map((activity) => activity.id === activityId ? updater(activity) : activity),
+    };
+    if (!isWorkspaceData(nextData)) {
+      notify('Perubahan ditolak karena ukuran atau total nilai workspace melewati batas angka yang aman. Periksa kembali input.');
+      return false;
+    }
+    setData(nextData);
+    return true;
   };
 
   const handleSaveActivity = (values: ActivityFormValues, activityId?: string) => {
     if (activityId) {
-      updateActivity(activityId, (activity) => ({
+      const saved = updateActivity(activityId, (activity) => ({
         ...activity,
         ...values,
         updatedAt: new Date().toISOString(),
       }));
+      if (!saved) return;
       setDashboardYear(values.fiscalYear);
       setModal(null);
       notify('Informasi kegiatan berhasil diperbarui.');
@@ -284,7 +291,12 @@ function App() {
       monthlyRealization: defaultMonthly(),
       updatedAt: new Date().toISOString(),
     };
-    setData((current) => ({ ...current, activities: [activity, ...current.activities] }));
+    const nextData: WorkspaceData = { ...data, activities: [activity, ...data.activities] };
+    if (!isWorkspaceData(nextData)) {
+      notify('Kegiatan tidak dapat ditambahkan karena batas jumlah atau total angka workspace telah tercapai.');
+      return;
+    }
+    setData(nextData);
     setSelectedActivityId(activity.id);
     setDashboardYear(activity.fiscalYear);
     setModal(null);
@@ -315,34 +327,36 @@ function App() {
   const handleSaveItem = (values: BudgetItemFormValues, itemId?: string) => {
     if (!selectedActivity) return;
     const nextItem: BudgetItem = { ...values, id: itemId ?? createId('item') };
-    updateActivity(selectedActivity.id, (activity) => ({
+    const saved = updateActivity(selectedActivity.id, (activity) => ({
       ...activity,
       items: itemId
         ? activity.items.map((item) => item.id === itemId ? nextItem : item)
         : [...activity.items, nextItem],
       updatedAt: new Date().toISOString(),
     }));
+    if (!saved) return;
     setModal(null);
     notify(itemId ? 'Komponen belanja diperbarui.' : 'Komponen belanja ditambahkan.');
   };
 
   const handleDeleteItem = (itemId: string) => {
     if (!selectedActivity || !window.confirm('Hapus komponen belanja ini?')) return;
-    updateActivity(selectedActivity.id, (activity) => ({
+    if (!updateActivity(selectedActivity.id, (activity) => ({
       ...activity,
       items: activity.items.filter((item) => item.id !== itemId),
       updatedAt: new Date().toISOString(),
-    }));
+    }))) return;
     notify('Komponen belanja dihapus.');
   };
 
   const handleSavePhysical = (itemId: string, actualVolume: number) => {
     if (!selectedActivity) return;
-    updateActivity(selectedActivity.id, (activity) => ({
+    const saved = updateActivity(selectedActivity.id, (activity) => ({
       ...activity,
       items: activity.items.map((item) => item.id === itemId ? { ...item, actualVolume } : item),
       updatedAt: new Date().toISOString(),
     }));
+    if (!saved) return;
     setModal(null);
     notify('Realisasi fisik diperbarui.');
   };

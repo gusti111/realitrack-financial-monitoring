@@ -39,7 +39,8 @@ function isBudgetItem(value: unknown): value is BudgetItem {
     && isNonNegativeNumber(value.unitPrice)
     && isNonNegativeNumber(value.actualVolume)
     && Number.isFinite(value.plannedVolume * value.unitPrice)
-    && value.plannedVolume * value.unitPrice <= Number.MAX_SAFE_INTEGER;
+    && value.plannedVolume * value.unitPrice <= Number.MAX_SAFE_INTEGER
+    && Number.isFinite((value.actualVolume / value.plannedVolume) * 100);
 }
 
 function isMonthlyRealization(value: unknown): value is Activity['monthlyRealization'] {
@@ -86,6 +87,21 @@ export function isWorkspaceData(value: unknown): value is WorkspaceData {
   const activityIds = new Set(activities.map((activity) => activity.id));
   const activityCodes = new Set(activities.map((activity) => activity.code.trim().toLowerCase()));
   if (activityIds.size !== activities.length || activityCodes.size !== activities.length) return false;
+
+  let totalBudget = 0;
+  let totalRealized = 0;
+  for (const activity of activities) {
+    for (const item of activity.items) {
+      totalBudget += item.plannedVolume * item.unitPrice;
+      if (!Number.isFinite(totalBudget) || totalBudget > Number.MAX_SAFE_INTEGER) return false;
+    }
+    for (const categoryId of CATEGORY_IDS) {
+      for (const amount of activity.monthlyRealization[categoryId]) {
+        totalRealized += amount;
+        if (!Number.isFinite(totalRealized) || totalRealized > Number.MAX_SAFE_INTEGER) return false;
+      }
+    }
+  }
 
   try {
     return new TextEncoder().encode(JSON.stringify(value)).byteLength <= MAX_WORKSPACE_BYTES;
