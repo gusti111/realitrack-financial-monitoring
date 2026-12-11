@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { validateActivityInput, validateBudgetItemInput, validateCategoryInput, validatePurchaseRecordInput, parseNonNegativeNumberInput } from './validation';
+import { isValidIsoDate, validateActivityInput, validateBudgetItemInput, validateCategoryInput, validatePurchaseRecordInput, parseNonNegativeNumberInput } from './validation';
 
 const validActivity = {
   name: 'Laporan kinerja',
@@ -113,6 +113,14 @@ describe('purchase and category validation', () => {
   it('accepts valid purchase details and enforces the selected activity year', () => {
     expect(validatePurchaseRecordInput(purchase, activity)).toBeNull();
     expect(validatePurchaseRecordInput({ ...purchase, purchaseDate: '2025-04-12' }, activity)).toContain('tahun anggaran');
+  });
+
+  it('rejects impossible calendar dates while accepting leap days', () => {
+    expect(isValidIsoDate('2026-02-31')).toBe(false);
+    expect(isValidIsoDate('2026-04-31')).toBe(false);
+    expect(isValidIsoDate('2024-02-29')).toBe(true);
+    expect(isValidIsoDate('2025-02-29')).toBe(false);
+    expect(validatePurchaseRecordInput({ ...purchase, purchaseDate: '2026-02-31' }, activity)).toContain('Tanggal pembelian');
   });
 
   it('rejects purchase records that point to a category mismatch', () => {
