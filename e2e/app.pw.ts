@@ -104,6 +104,15 @@ test('restores a validated JSON backup and reports the imported workspace', asyn
 });
 
 
+test('keeps demo reset available only in the local demo settings', async ({ page }) => {
+  await page.getByRole('button', { name: 'Pengaturan', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Data simulasi' })).toBeVisible();
+
+  page.on('dialog', (dialog) => dialog.accept());
+  await page.getByRole('button', { name: 'Reset data demo' }).click();
+  await expect(page.getByRole('status')).toContainText('Workspace simulasi dipulihkan.');
+});
+
 test('offers a printable annual report that can be saved as PDF', async ({ page }) => {
   await page.getByRole('button', { name: 'Rekapitulasi' }).click();
   const printButton = page.getByRole('button', { name: 'Cetak / simpan PDF' });
