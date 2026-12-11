@@ -123,6 +123,11 @@ describe('purchase and category validation', () => {
     expect(validatePurchaseRecordInput({ ...purchase, purchaseDate: '2026-02-31' }, activity)).toContain('Tanggal pembelian');
   });
 
+  it('requires linked purchase records to use the budget item unit', () => {
+    const linkedPurchase = { ...purchase, budgetItemId: activity.items[0]!.id, categoryId: activity.items[0]!.categoryId, specification: 'liter' };
+    expect(validatePurchaseRecordInput(linkedPurchase, activity)).toContain('Satuan transaksi harus sama');
+  });
+
   it('rejects purchase records that point to a category mismatch', () => {
     expect(validatePurchaseRecordInput({ ...purchase, categoryId: 'paper' }, activity)).toContain('tidak cocok');
   });
