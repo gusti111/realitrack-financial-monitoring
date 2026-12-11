@@ -174,8 +174,16 @@ export function isWorkspaceData(value: unknown): value is WorkspaceData {
       if (!Number.isFinite(totalBudget) || totalBudget > Number.MAX_SAFE_INTEGER) return false;
     }
     for (const categoryId of categoryIds) {
-      for (const amount of activity.monthlyRealization[categoryId] ?? []) {
-        totalRealized += amount;
+      for (let month = 0; month < 12; month += 1) {
+        const transactionMonth = (activity.purchaseRecords ?? []).some((purchase) => {
+          const date = new Date(`${purchase.purchaseDate}T00:00:00`);
+          return purchase.categoryId === categoryId
+            && date.getFullYear() === activity.fiscalYear
+            && date.getMonth() === month;
+        });
+        if (!transactionMonth) totalRealized += activity.manualMonthlyRealization?.[categoryId]?.[month]
+          ?? activity.monthlyRealization[categoryId]?.[month]
+          ?? 0;
         if (!Number.isFinite(totalRealized) || totalRealized > Number.MAX_SAFE_INTEGER) return false;
       }
     }
