@@ -37,16 +37,21 @@ import {
   Upload,
   PackageCheck,
   CircleDollarSign,
+  ShoppingCart,
+  History,
+  Tags,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
-import { CATEGORY_OPTIONS, type Activity, type ActivityStatus, type BudgetItem, type CategoryId, type ViewKey, type WorkspaceData } from './types';
+import { CATEGORY_OPTIONS, type Activity, type ActivityStatus, type ActivityLog, type BudgetCategory, type BudgetItem, type CategoryId, type PurchaseRecord, type ViewKey, type WorkspaceData } from './types';
 import { freshDemoWorkspace } from './data/demo';
 import { formatCompactCurrency, formatCurrency, formatMonth, formatNumber, formatPercent, downloadFile } from './lib/format';
-import { activityMetrics, categoryMetrics, itemBudget, quarterTotals, workspaceCategoryMetrics, workspaceMetrics } from './lib/metrics';
+import { activityMetrics, categoryMetrics, itemActualVolume, itemBudget, itemRealizedAmount, purchaseAmount, quarterTotals, workspaceCategoryMetrics, workspaceMetrics } from './lib/metrics';
 import { buildCsv } from './lib/csv';
-import { isLocalDemoStorage, isWorkspaceData, loadWorkspace, replaceWorkspace, saveWorkspace } from './lib/storage';
-import { parseNonNegativeNumberInput, validateActivityInput, validateBudgetItemInput } from './lib/validation';
+import { getWorkspaceCategories, isLocalDemoStorage, isWorkspaceData, loadWorkspace, replaceWorkspace, saveWorkspace } from './lib/storage';
+import { parseNonNegativeNumberInput, validateActivityInput, validateBudgetItemInput, validateCategoryInput, validatePurchaseRecordInput } from './lib/validation';
 import { cloudEnabled, loadCloudWorkspace, saveCloudWorkspace, supabase } from './lib/supabase';
+import { readCloudCache, writeCloudCache, clearCloudCache } from './lib/cloud-cache';
+import { buildExcelWorkbook } from './lib/excel';
 import { AuthScreen } from './components/AuthScreen';
 import { PasswordRecoveryScreen } from './components/PasswordRecoveryScreen';
 
@@ -55,8 +60,10 @@ const NAV_ITEMS: { key: ViewKey; label: string; icon: LucideIcon; group: string 
   { key: 'activities', label: 'Daftar Kegiatan', icon: FolderKanban, group: 'WORKSPACE' },
   { key: 'realization', label: 'Realisasi Fisik', icon: ActivityIcon, group: 'MONITORING' },
   { key: 'expenses', label: 'Rincian Belanja', icon: ClipboardList, group: 'MONITORING' },
+  { key: 'purchases', label: 'Transaksi Pembelian', icon: ShoppingCart, group: 'MONITORING' },
   { key: 'monthly', label: 'Database Bulanan', icon: Database, group: 'LAPORAN' },
   { key: 'reports', label: 'Rekapitulasi', icon: FileBarChart, group: 'LAPORAN' },
+  { key: 'logs', label: 'Riwayat Aktivitas', icon: History, group: 'SYSTEM' },
   { key: 'settings', label: 'Pengaturan', icon: Settings, group: 'SYSTEM' },
 ];
 
@@ -65,16 +72,18 @@ const pageTitles: Record<ViewKey, { eyebrow: string; title: string; description:
   activities: { eyebrow: 'WORKSPACE', title: 'Daftar kegiatan', description: 'Kelola kegiatan, program, sumber dana, dan informasi unit kerja.' },
   realization: { eyebrow: 'MONITORING', title: 'Realisasi fisik', description: 'Pantau progres pelaksanaan berdasarkan volume setiap item kegiatan.' },
   expenses: { eyebrow: 'MONITORING', title: 'Rincian belanja', description: 'Kelola komponen anggaran dan nilai pagu per kategori belanja.' },
+  purchases: { eyebrow: 'MONITORING', title: 'Transaksi pembelian', description: 'Catat pembelian aktual dan hubungkan ke komponen anggaran.' },
   monthly: { eyebrow: 'DATA & REPORTING', title: 'Database bulanan', description: 'Catat dan tinjau realisasi keuangan berdasarkan kategori dan bulan.' },
   reports: { eyebrow: 'DATA & REPORTING', title: 'Rekapitulasi anggaran', description: 'Tinjau ringkasan triwulan, semester, dan akumulasi tahunan.' },
+  logs: { eyebrow: 'SYSTEM', title: 'Riwayat aktivitas', description: 'Telusuri catatan perubahan data pada workspace ini.' },
   settings: { eyebrow: 'PREFERENCES', title: 'Pengaturan workspace', description: 'Atur preferensi tampilan dan kelola salinan data workspace.' },
 };
 
-type ModalState = { type: 'activity'; activity?: Activity } | { type: 'item'; item?: BudgetItem } | { type: 'physical'; item: BudgetItem } | null;
+type ModalState = { type: 'activity'; activity?: Activity } | { type: 'item'; item?: BudgetItem } | { type: 'physical'; item: BudgetItem } | { type: 'purchase'; purchase?: PurchaseRecord } | { type: 'category'; category?: BudgetCategory } | null;
 
 const createId = (prefix: string) => `${prefix}-${globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(16).slice(2)}`}`;
-const defaultMonthly = (): Record<CategoryId, number[]> => Object.fromEntries(
-  CATEGORY_OPTIONS.map(({ id }) => [id, Array(12).fill(0)]),
+const defaultMonthly = (categories: readonly BudgetCategory[] = CATEGORY_OPTIONS): Record<CategoryId, number[]> => Object.fromEntries(
+  categories.map(({ id }) => [id, Array(12).fill(0)]),
 ) as Record<CategoryId, number[]>;
 
 function App() {
@@ -108,7 +117,10 @@ function App() {
     }
   });
   const [toast, setToast] = useState('');
+  const [onlineEpoch, setOnlineEpoch] = useState(0);
   const importRef = useRef<HTMLInputElement>(null);
+
+  const categories = useMemo(() => getWorkspaceCategories(data), [data]);
 
   useEffect(() => {
     if (!cloudEnabled || !supabase) return;
