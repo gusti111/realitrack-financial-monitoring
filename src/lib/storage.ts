@@ -1,4 +1,4 @@
-import { CATEGORY_OPTIONS, type Activity, type ActivityStatus, type BudgetCategory, type BudgetItem, type CategoryId, type PurchaseRecord, type WorkspaceData } from '../types';
+import { CATEGORY_OPTIONS, type Activity, type ActivityStatus, type BudgetCategory, type BudgetItem, type PurchaseRecord, type WorkspaceData } from '../types';
 import { freshDemoWorkspace } from '../data/demo';
 
 const STORAGE_KEY = 'realitrack.workspace.v1';
