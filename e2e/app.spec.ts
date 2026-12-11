@@ -1,0 +1,80 @@
+import { expect, test } from '@playwright/test';
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(() => {
+    localStorage.clear();
+    localStorage.removeItem('realitrack.theme');
+  });
+  await page.reload();
+});
+
+test('loads the dashboard and exposes year-based summary controls', async ({ page }) => {
+  await expect(page.getByRole('heading', { name: 'Ringkasan anggaran' })).toBeVisible();
+  await expect(page.getByLabel('Filter tahun anggaran dashboard')).toHaveValue('2026');
+  await expect(page.getByText('MONITORING ANGGARAN 2026')).toBeVisible();
+  await expect(page.getByText('Penyusunan Laporan Kinerja Perangkat Daerah')).toBeVisible();
+});
+
+test('creates an activity, adds a budget item, and saves monthly realization', async ({ page }) => {
+  await page.getByRole('button', { name: 'Daftar Kegiatan' }).click();
+  await page.getByRole('button', { name: 'Tambah kegiatan' }).click();
+
+  await page.getByPlaceholder('Contoh: Penyusunan laporan kinerja').fill('Pengembangan Sistem Informasi');
+  await page.getByLabel(/Kode kegiatan/).fill('ACT-2026-900');
+  await page.getByLabel('Tahun anggaran').fill('2026');
+  await page.getByLabel('Unit kerja').fill('Tim Teknologi Informasi');
+  await page.getByRole('button', { name: 'Simpan kegiatan' }).click();
+
+  await expect(page.getByRole('heading', { name: 'Rincian belanja' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Pengembangan Sistem Informasi' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Tambah komponen' }).first().click();
+  await page.getByPlaceholder('Nama barang atau kebutuhan').fill('Kertas A4');
+  await page.getByLabel('Kategori belanja').selectOption('paper');
+  await page.getByLabel('Volume rencana').fill('10');
+  await page.getByLabel('Satuan').fill('Rim');
+  await page.getByLabel('Harga satuan (Rp)').fill('75000');
+  await page.getByLabel('Volume aktual').fill('2');
+  await page.getByRole('button', { name: 'Simpan komponen' }).click();
+
+  await expect(page.getByRole('cell', { name: 'Kertas A4' })).toBeVisible();
+
+  await page.getByRole('button', { name: 'Database Bulanan' }).click();
+  await page.getByLabel('Kertas dan Cover, Januari').fill('125000');
+  await expect(page.getByText('Rp 125 rb')).toBeVisible();
+});
+
+test('rejects duplicate activity codes and supports editing an activity', async ({ page }) => {
+  await page.getByRole('button', { name: 'Daftar Kegiatan' }).click();
+  await page.getByRole('button', { name: 'Tambah kegiatan' }).click();
+
+  await page.getByPlaceholder('Contoh: Penyusunan laporan kinerja').fill('Aktivitas Duplikat');
+  await page.getByLabel(/Kode kegiatan/).fill('prg-001/2026');
+  await page.getByLabel('Unit kerja').fill('Unit Uji');
+  await page.getByRole('button', { name: 'Simpan kegiatan' }).click();
+  await expect(page.getByRole('alert')).toContainText('Kode kegiatan sudah digunakan');
+
+  await page.getByRole('button', { name: 'Tutup dialog' }).click();
+  const firstActivityRow = page.getByRole('row').filter({ hasText: 'PRG-001/2026' });
+  await firstActivityRow.getByRole('button', { name: /Edit kegiatan/ }).click();
+  await page.getByLabel('Status').selectOption('Selesai');
+  await page.getByRole('button', { name: 'Simpan perubahan' }).click();
+  await expect(firstActivityRow.getByText('Selesai')).toBeVisible();
+});
+
+test('persists the selected theme across reloads and restores focus after closing a dialog', async ({ page }) => {
+  await page.getByRole('button', { name: 'Pengaturan tampilan' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+
+  await page.getByRole('button', { name: 'Daftar Kegiatan' }).click();
+  const addActivityButton = page.getByRole('button', { name: 'Tambah kegiatan' });
+  await addActivityButton.focus();
+  await addActivityButton.click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(addActivityButton).toBeFocused();
+});
