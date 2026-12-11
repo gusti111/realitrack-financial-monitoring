@@ -300,15 +300,26 @@ function App() {
   }, [availableFiscalYears, dashboardYear]);
 
   const dashboardData = useMemo<WorkspaceData>(
-    () => ({ activities: data.activities.filter((activity) => activity.fiscalYear === dashboardYear) }),
+    () => ({ ...data, activities: data.activities.filter((activity) => activity.fiscalYear === dashboardYear) }),
     [data, dashboardYear],
   );
   const totalMetrics = useMemo(() => workspaceMetrics(data), [data]);
   const dashboardMetrics = useMemo(() => workspaceMetrics(dashboardData), [dashboardData]);
   const globalCategories = useMemo(() => workspaceCategoryMetrics(dashboardData), [dashboardData]);
-  const selectedMetrics = selectedActivity ? activityMetrics(selectedActivity) : null;
+  const selectedMetrics = selectedActivity ? activityMetrics(selectedActivity, categories) : null;
 
   const notify = (message: string) => setToast(message);
+  const recordLog = (action: string, summary: string, activityId?: string) => {
+    const log: ActivityLog = {
+      id: createId('log'),
+      occurredAt: new Date().toISOString(),
+      actor: session?.user.email ?? 'Operator',
+      action,
+      summary,
+      ...(activityId ? { activityId } : {}),
+    };
+    setData((current) => ({ ...current, logs: [log, ...(current.logs ?? [])].slice(0, 1000) }));
+  };
   const openModal = (nextModal: Exclude<ModalState, null>) => {
     modalOpenerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setModal(nextModal);
@@ -342,6 +353,7 @@ function App() {
       if (!saved) return;
       setDashboardYear(values.fiscalYear);
       setModal(null);
+      recordLog('Ubah kegiatan', `Memperbarui identitas kegiatan: ${values.name}`, activityId);
       notify('Informasi kegiatan berhasil diperbarui.');
       return;
     }
@@ -350,10 +362,14 @@ function App() {
       ...values,
       id: createId('act'),
       items: [],
-      monthlyRealization: defaultMonthly(),
+      monthlyRealization: defaultMonthly(categories),
+      manualMonthlyRealization: defaultMonthly(categories),
+      purchaseRecords: [],
+      reportMonth: values.reportMonth ?? new Date().getMonth(),
       updatedAt: new Date().toISOString(),
     };
-    const nextData: WorkspaceData = { ...data, activities: [activity, ...data.activities] };
+    const createdLog: ActivityLog = { id: createId('log'), occurredAt: new Date().toISOString(), actor: session?.user.email ?? 'Operator', action: 'Tambah kegiatan', summary: `Membuat kegiatan: ${activity.name}`, activityId: activity.id };
+    const nextData: WorkspaceData = { ...data, activities: [activity, ...data.activities], logs: [createdLog, ...(data.logs ?? [])].slice(0, 1000) };
     if (!isWorkspaceData(nextData)) {
       notify('Kegiatan tidak dapat ditambahkan karena batas jumlah atau total angka workspace telah tercapai.');
       return;
@@ -375,7 +391,8 @@ function App() {
     if (!confirmed) return;
 
     const remainingActivities = data.activities.filter((entry) => entry.id !== activityId);
-    setData({ activities: remainingActivities });
+    const deletedLog: ActivityLog = { id: createId('log'), occurredAt: new Date().toISOString(), actor: session?.user.email ?? 'Operator', action: 'Hapus kegiatan', summary: `Menghapus kegiatan: ${activity.name}`, activityId };
+    setData({ ...data, activities: remainingActivities, logs: [deletedLog, ...(data.logs ?? [])].slice(0, 1000) });
     if (selectedActivityId === activityId) {
       setSelectedActivityId(remainingActivities[0]?.id ?? '');
     }
@@ -398,6 +415,7 @@ function App() {
     }));
     if (!saved) return;
     setModal(null);
+    recordLog(itemId ? 'Ubah komponen' : 'Tambah komponen', `${itemId ? 'Memperbarui' : 'Menambahkan'} komponen: ${nextItem.name}`, selectedActivity.id);
     notify(itemId ? 'Komponen belanja diperbarui.' : 'Komponen belanja ditambahkan.');
   };
 
@@ -408,6 +426,7 @@ function App() {
       items: activity.items.filter((item) => item.id !== itemId),
       updatedAt: new Date().toISOString(),
     }))) return;
+    recordLog('Hapus komponen', `Menghapus komponen anggaran ${itemId}`, selectedActivity.id);
     notify('Komponen belanja dihapus.');
   };
 
@@ -420,6 +439,7 @@ function App() {
     }));
     if (!saved) return;
     setModal(null);
+    recordLog('Ubah realisasi fisik', `Memperbarui volume aktual komponen ${itemId}`, selectedActivity.id);
     notify('Realisasi fisik diperbarui.');
   };
 
@@ -431,12 +451,13 @@ function App() {
       return;
     }
     updateActivity(selectedActivity.id, (activity) => {
-      const monthly = { ...activity.monthlyRealization };
-      const values = [...(monthly[categoryId] ?? Array(12).fill(0))];
+      const manualMonthly = { ...(activity.manualMonthlyRealization ?? activity.monthlyRealization) };
+      const values = [...(manualMonthly[categoryId] ?? Array(12).fill(0))];
       values[monthIndex] = numericValue;
-      monthly[categoryId] = values;
-      return { ...activity, monthlyRealization: monthly, updatedAt: new Date().toISOString() };
+      manualMonthly[categoryId] = values;
+      return { ...activity, manualMonthlyRealization: manualMonthly, monthlyRealization: manualMonthly, updatedAt: new Date().toISOString() };
     });
+    recordLog('Ubah realisasi bulanan', `Memperbarui ${categories.find((category) => category.id === categoryId)?.name ?? categoryId} — ${formatMonth(monthIndex)}`, selectedActivity.id);
   };
 
   const handleExportJson = () => {
@@ -447,7 +468,7 @@ function App() {
 
   const handleExportCsv = () => {
     const fields = ['Kode Kegiatan', 'Nama Kegiatan', 'Kategori', 'Bulan', 'Realisasi Keuangan'];
-    const rows = data.activities.flatMap((activity) => CATEGORY_OPTIONS.flatMap((category) =>
+    const rows = data.activities.flatMap((activity) => categories.flatMap((category) =>
       (activity.monthlyRealization[category.id] ?? []).map((amount, index) => [
         activity.code,
         activity.name,
@@ -465,7 +486,99 @@ function App() {
     if (!supabase) return;
     const { error } = await supabase.auth.signOut();
     if (error) notify(`Tidak dapat keluar: ${error.message}`);
-    else if (session?.user.id) clearCloudCache(session.user.id);
+    else if (session?.user.id) {
+      clearCloudCache(session.user.id);
+      notify('Sesi akun ditutup dan cache lokal akun ini dibersihkan.');
+    }
+  };
+
+  const handleSavePurchase = (values: Omit<PurchaseRecord, 'id'>, purchaseId?: string) => {
+    if (!selectedActivity) return;
+    const validationError = validatePurchaseRecordInput(values, selectedActivity);
+    if (validationError) { notify(validationError); return; }
+    const purchase: PurchaseRecord = { ...values, id: purchaseId ?? createId('purchase') };
+    const saved = updateActivity(selectedActivity.id, (activity) => ({
+      ...activity,
+      purchaseRecords: purchaseId
+        ? (activity.purchaseRecords ?? []).map((entry) => entry.id === purchaseId ? purchase : entry)
+        : [...(activity.purchaseRecords ?? []), purchase],
+      updatedAt: new Date().toISOString(),
+    }));
+    if (!saved) return;
+    setModal(null);
+    recordLog(purchaseId ? 'Ubah transaksi' : 'Tambah transaksi', `${purchaseId ? 'Memperbarui' : 'Mencatat'} pembelian ${purchase.name} sebesar ${formatCurrency(purchaseAmount(purchase))}`, selectedActivity.id);
+    notify(purchaseId ? 'Transaksi pembelian diperbarui.' : 'Transaksi pembelian berhasil dicatat.');
+  };
+
+  const handleDeletePurchase = (purchaseId: string) => {
+    if (!selectedActivity || !window.confirm('Hapus transaksi pembelian ini?')) return;
+    const purchase = (selectedActivity.purchaseRecords ?? []).find((entry) => entry.id === purchaseId);
+    if (!purchase) return;
+    const saved = updateActivity(selectedActivity.id, (activity) => ({
+      ...activity,
+      purchaseRecords: (activity.purchaseRecords ?? []).filter((entry) => entry.id !== purchaseId),
+      updatedAt: new Date().toISOString(),
+    }));
+    if (!saved) return;
+    recordLog('Hapus transaksi', `Menghapus transaksi pembelian ${purchase.name}`, selectedActivity.id);
+    notify('Transaksi pembelian dihapus.');
+  };
+
+  const handleSaveCategory = (values: Pick<BudgetCategory, 'name' | 'short'>, categoryId?: string) => {
+    const validationError = validateCategoryInput(values, categories, categoryId);
+    if (validationError) { notify(validationError); return; }
+    const category: BudgetCategory = { id: categoryId ?? createId('category'), name: values.name.trim(), short: values.short.trim() };
+    const nextCategories = categoryId
+      ? categories.map((entry) => entry.id === categoryId ? category : entry)
+      : [...categories, category];
+    const nextActivities = data.activities.map((activity) => {
+      const monthly = { ...activity.monthlyRealization };
+      const manualMonthly = { ...(activity.manualMonthlyRealization ?? activity.monthlyRealization) };
+      monthly[category.id] ??= Array(12).fill(0);
+      manualMonthly[category.id] ??= Array(12).fill(0);
+      return { ...activity, monthlyRealization: monthly, manualMonthlyRealization: manualMonthly, updatedAt: new Date().toISOString() };
+    });
+    const nextData = { ...data, categories: nextCategories, activities: nextActivities };
+    if (!isWorkspaceData(nextData)) { notify('Kategori tidak dapat disimpan karena data workspace tidak lolos validasi.'); return; }
+    setData(nextData);
+    setModal(null);
+    recordLog(categoryId ? 'Ubah kategori' : 'Tambah kategori', `${categoryId ? 'Memperbarui' : 'Membuat'} kategori: ${category.name}`);
+    notify(categoryId ? 'Kategori diperbarui.' : 'Kategori baru ditambahkan.');
+  };
+
+  const handleDeleteCategory = (categoryId: string) => {
+    const category = categories.find((entry) => entry.id === categoryId);
+    if (!category || categories.length <= 1) { notify('Workspace harus memiliki minimal satu kategori.'); return; }
+    const referenced = data.activities.some((activity) => {
+      const hasItems = activity.items.some((item) => item.categoryId === categoryId);
+      const hasPurchases = (activity.purchaseRecords ?? []).some((purchase) => purchase.categoryId === categoryId);
+      const hasMonthly = [
+        activity.monthlyRealization[categoryId] ?? [],
+        activity.manualMonthlyRealization?.[categoryId] ?? [],
+      ].some((values) => values.some((amount) => amount > 0));
+      return hasItems || hasPurchases || hasMonthly;
+    });
+    if (referenced) {
+      notify('Kategori masih digunakan. Pindahkan item, transaksi, dan realisasi ke kategori lain sebelum menghapusnya.');
+      return;
+    }
+    if (!window.confirm(`Hapus kategori "${category.name}"?`)) return;
+    const nextActivities = data.activities.map((activity) => {
+      const monthly = { ...activity.monthlyRealization };
+      const manualMonthly = { ...(activity.manualMonthlyRealization ?? activity.monthlyRealization) };
+      delete monthly[categoryId];
+      delete manualMonthly[categoryId];
+      return { ...activity, monthlyRealization: monthly, manualMonthlyRealization: manualMonthly };
+    });
+    setData({ ...data, categories: categories.filter((entry) => entry.id !== categoryId), activities: nextActivities });
+    recordLog('Hapus kategori', `Menghapus kategori: ${category.name}`);
+    notify('Kategori berhasil dihapus.');
+  };
+
+  const handleExportExcel = () => {
+    const xml = buildExcelWorkbook(data);
+    downloadFile(`realitrack-laporan-${new Date().toISOString().slice(0, 10)}.xls`, `\\uFEFF${xml}`, 'application/vnd.ms-excel;charset=utf-8');
+    notify('Workbook Excel berisi ringkasan, transaksi, database bulanan, dan rekapitulasi berhasil dibuat.');
   };
 
   const handleImport = async (file?: File) => {
