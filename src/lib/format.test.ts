@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatCurrency } from './format';
+import { formatCompactCurrency, formatCurrency } from './format';
 
 describe('currency formatting', () => {
   it('keeps whole Rupiah values free from unnecessary decimals', () => {
@@ -8,6 +8,10 @@ describe('currency formatting', () => {
 
   it('does not silently round legacy fractional values to a whole Rupiah', () => {
     expect(formatCurrency(1250.5)).toContain('1.250,5');
+  });
+
+  it('keeps fractional amounts accurate in compact summaries', () => {
+    expect(formatCompactCurrency(1250.5)).toContain('1.250,5');
   });
 
   it('normalizes non-finite display values safely', () => {
