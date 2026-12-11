@@ -78,7 +78,7 @@ export function AuthScreen() {
       const { error } = await supabase.auth.resend({
         type: 'signup',
         email: normalizedEmail,
-        options: { emailRedirectTo: window.location.origin },
+        options: { emailRedirectTo: authRedirectUrl },
       });
       if (error) throw error;
       setSuccessMessage('Jika alamat email tersebut memerlukan verifikasi, tautan akan dikirim ulang. Periksa kotak masuk dan folder spam.');
