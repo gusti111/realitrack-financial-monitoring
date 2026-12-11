@@ -118,10 +118,10 @@ The application opens its account screen in cloud mode. Email verification and r
 
 The checked-in development configuration currently uses:
 
-| Setting | Value |
-| --- | --- |
-| Site URL | `http://localhost:5173` |
-| Allowed redirect URL | `http://localhost:5173/**` |
+| Setting | Production value | Local development |
+| --- | --- | --- |
+| Site URL | `https://gusti111.github.io/realitrack-financial-monitoring/` | `http://localhost:5173` |
+| Allowed redirect URL | `https://gusti111.github.io/realitrack-financial-monitoring/**` | `http://localhost:5173/**` and `http://127.0.0.1:5173/**` |
 
 To synchronize these values with the hosted Supabase project, the repository secret `SUPABASE_ACCESS_TOKEN` must contain a scoped Supabase token with **Auth Config — Read-write** and **Project Settings — Read-write** access for this project. The workflow applies only the Auth URL fields and verifies the result. A successful workflow run is required before treating the hosted redirect configuration as synchronized.
 
@@ -137,6 +137,18 @@ VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_your_public_key
 ```
 
 Restart the Vite development server after changing environment values. Only publishable keys belong in browser configuration. **Never place a Supabase secret or service-role key in a `VITE_*` variable.**
+
+## Deployment
+
+The production build is published to GitHub Pages at:
+
+`https://gusti111.github.io/realitrack-financial-monitoring/`
+
+The **RealiTrack Quality Gate** workflow builds the cloud-connected application and runs its checks first. Only a successful push to `main` can run the deployment job, which publishes the exact `realitrack-cloud-dist` artifact produced by that verified run. Pull request runs do not deploy.
+
+For the first deployment, open **Repository Settings → Pages → Build and deployment** and set **Source** to **GitHub Actions**. The Vite production base path is configured for this repository; local development continues to use the root path.
+
+The Supabase Auth Site URL and redirect allow-list must also be synchronized with the production URL. This is managed by the **Sync Supabase Auth URL Configuration** workflow and requires the scoped `SUPABASE_ACCESS_TOKEN` secret described in [SUPABASE_SETUP.md](SUPABASE_SETUP.md).
 
 ## Demo mode
 
