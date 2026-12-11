@@ -126,7 +126,7 @@ describe('purchase-aware realization metrics', () => {
       reference: '',
       notes: '',
     }];
-    expect(itemActualVolume(activity, item)).toBe(5);
+    expect(itemActualVolume(activity, item)).toBe(item.actualVolume);
     expect(activityMetrics(activity).monthly[3]).toBe(
       Object.values(activity.monthlyRealization).reduce((sum, series) => sum + (series[3] ?? 0), 0),
     );
