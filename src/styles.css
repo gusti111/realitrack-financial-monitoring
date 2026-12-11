@@ -1393,3 +1393,11 @@ a:focus-visible,
 @media (prefers-reduced-motion: reduce) {
   .skip-link { transition: none; }
 }
+
+
+/* Keep the compact activity selector usable at the narrowest supported width. */
+@media (max-width: 380px) {
+  .environment-chip { display: none; }
+  .activity-select-wrap { max-width: 96px; flex-basis: 96px; }
+  .breadcrumb strong { max-width: 112px; }
+}
