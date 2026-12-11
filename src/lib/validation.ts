@@ -44,8 +44,8 @@ export function validateBudgetItemInput(values: BudgetItemInput): string | null 
     return 'Perbandingan volume aktual terhadap rencana terlalu besar untuk dihitung dengan aman.';
   }
   const budget = values.plannedVolume * values.unitPrice;
-  if (!Number.isSafeInteger(budget) || budget < 0 || budget > MAX_SAFE_AMOUNT) {
-    return 'Hasil volume dikalikan harga satuan harus berupa rupiah bulat dalam batas angka yang aman.';
+  if (!Number.isFinite(budget) || budget < 0 || budget > MAX_SAFE_AMOUNT) {
+    return 'Hasil volume dikalikan harga satuan melebihi batas angka yang aman.';
   }
   return null;
 }
