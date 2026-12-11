@@ -215,3 +215,50 @@ test('keeps core screens within mobile, tablet, and desktop viewports', async ({
     }
   }
 });
+
+
+test('reopens the PWA offline and keeps workspace data isolated per browser profile', async ({ page, context, browser }) => {
+  await page.goto('/realitrack-financial-monitoring/');
+  await expect(page.getByRole('heading', { name: 'Ringkasan anggaran' })).toBeVisible();
+  await expect(page.getByText('MODE LOKAL')).toBeVisible();
+
+  await page.evaluate(async () => {
+    if (!('serviceWorker' in navigator)) throw new Error('Service workers are not supported.');
+    await navigator.serviceWorker.ready;
+  });
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
+
+  const localMarker = 'Workspace perangkat pertama';
+  await page.evaluate((marker) => {
+    const raw = localStorage.getItem('realitrack.workspace.v1');
+    if (!raw) throw new Error('Local workspace was not initialized.');
+    const workspace = JSON.parse(raw);
+    workspace.activities[0].name = marker;
+    localStorage.setItem('realitrack.workspace.v1', JSON.stringify(workspace));
+  }, localMarker);
+
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Ringkasan anggaran' })).toBeVisible();
+  const offlineName = await page.evaluate(() => {
+    const raw = localStorage.getItem('realitrack.workspace.v1');
+    return raw ? JSON.parse(raw).activities[0].name : null;
+  });
+  expect(offlineName).toBe(localMarker);
+
+  const secondContext = await browser.newContext();
+  try {
+    const secondPage = await secondContext.newPage();
+    await secondPage.goto('http://127.0.0.1:4173/realitrack-financial-monitoring/');
+    await expect(secondPage.getByRole('heading', { name: 'Ringkasan anggaran' })).toBeVisible();
+    const secondWorkspaceName = await secondPage.evaluate(() => {
+      const raw = localStorage.getItem('realitrack.workspace.v1');
+      return raw ? JSON.parse(raw).activities[0].name : null;
+    });
+    expect(secondWorkspaceName).not.toBe(localMarker);
+  } finally {
+    await secondContext.close();
+    await context.setOffline(false);
+  }
+});
