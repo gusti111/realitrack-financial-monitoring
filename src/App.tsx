@@ -1139,7 +1139,7 @@ function ReportsView({ activity, categories: categoryOptions }: { activity: Acti
         {categories.map((category) => <tr key={category.categoryId}><td>{category.name}</td><td>{formatCurrency(category.budget)}</td><td>{formatCurrency(category.realized)}</td><td className={category.remaining < 0 ? 'negative-cell' : ''}>{formatCurrency(category.remaining)}</td><td>{formatPercent(category.rate)}</td></tr>)}
       </tbody></table></div>
     </section>
-      <div className="panel page-panel report-signatories"><div className="grid-two"><div><strong>Mengetahui</strong><p>{activity.signatoryName || 'Nama pejabat belum diisi'}</p><small>{activity.signatoryNip ? `NIP. ${activity.signatoryNip}` : 'NIP belum diisi'}</small></div><div><strong>Pejabat Pelaksana Teknis Kegiatan</strong><p>{activity.pptkName || 'Nama PPTK belum diisi'}</p><small>{activity.pptkNip ? `NIP. ${activity.pptkNip}` : 'NIP belum diisi'}</small></div></div></div>
+      <div className="panel page-panel report-signatories"><div className="signatory-grid"><div><strong>Mengetahui</strong><p>{activity.signatoryName || 'Nama pejabat belum diisi'}</p><small>{activity.signatoryNip ? `NIP. ${activity.signatoryNip}` : 'NIP belum diisi'}</small></div><div><strong>Pejabat Pelaksana Teknis Kegiatan</strong><p>{activity.pptkName || 'Nama PPTK belum diisi'}</p><small>{activity.pptkNip ? `NIP. ${activity.pptkNip}` : 'NIP belum diisi'}</small></div></div></div>
   </>;
 }
 
@@ -1384,7 +1384,8 @@ function PurchaseModal({ activity, categories, purchase, restoreFocus, onClose, 
   const [specification, setSpecification] = useState(purchase?.specification ?? linkedItem?.specifications ?? '');
   const [quantity, setQuantity] = useState(purchase?.quantity ?? 1);
   const [unitPrice, setUnitPrice] = useState(purchase?.unitPrice ?? linkedItem?.unitPrice ?? 0);
-  const [purchaseDate, setPurchaseDate] = useState(purchase?.purchaseDate ?? new Date().toISOString().slice(0, 10));
+  const fallbackReportMonth = activity.reportMonth ?? new Date().getMonth();
+  const [purchaseDate, setPurchaseDate] = useState(purchase?.purchaseDate ?? `${activity.fiscalYear}-${String(fallbackReportMonth + 1).padStart(2, '0')}-01`);
   const [supplier, setSupplier] = useState(purchase?.supplier ?? '');
   const [reference, setReference] = useState(purchase?.reference ?? '');
   const [notes, setNotes] = useState(purchase?.notes ?? '');
