@@ -4,7 +4,7 @@
 
 RealiTrack is a responsive web application prototype for tracking activity budgets, physical progress, monthly financial realization, and periodic summaries. It is designed as a portfolio project with a typed domain model and a modular frontend architecture.
 
-> **Current release: v1.0.1 local demo prototype.** All sample figures are illustrative, not official financial data. Workspace data is stored in the current browser using `localStorage`. This is not a production financial system and must not be used to store confidential or personal information.
+> **Current release: v1.1.0 local demo prototype.** All sample figures are illustrative, not official financial data. Workspace data is stored in the current browser using `localStorage`. This is not a production financial system and must not be used to store confidential or personal information.
 
 ## Technology stack
 
@@ -18,7 +18,8 @@ RealiTrack is a responsive web application prototype for tracking activity budge
 ## Features
 
 - Dashboard with budget, realization, remaining balance, and physical progress indicators.
-- Activity management with program, funding source, fiscal year, unit, and status metadata.
+- Activity management with create, edit, and delete actions; program, funding source, fiscal year, unit, and status metadata.
+- Dashboard year filter so data from different budget years is not combined in one summary.
 - Budget components grouped by spending category.
 - Physical realization tracking by planned and actual volume.
 - Monthly financial realization input by category.
@@ -121,4 +122,4 @@ This project demonstrates experience with React, TypeScript, data modeling, reus
 
 Every push to a branch and every pull request targeting `main` runs the RealiTrack Quality Gate. The workflow checks TypeScript, executes the Vitest suite, runs an npm dependency audit for high-severity findings, and produces a Vite production build. A successful build is retained as a GitHub Actions artifact for seven days so it can be inspected without publishing the site.
 
-The current application remains a local-first demo. A successful CI run verifies the source build and covered unit tests; it does not replace manual browser testing or prove that the prototype is ready for real financial operations.
+The current application remains a local-first demo. A successful CI run verifies the source build and covered unit tests; it does not replace manual browser testing or prove that the prototype is ready for real financial operations. Activity records, component budgets, monthly entries, and display preferences are stored in the current browser. Export a JSON backup regularly before clearing browser data or changing devices.

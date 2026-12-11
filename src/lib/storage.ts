@@ -32,7 +32,9 @@ function isBudgetItem(value: unknown): value is BudgetItem {
     && value.plannedVolume > 0
     && value.plannedVolume <= Number.MAX_SAFE_INTEGER
     && isNonNegativeNumber(value.unitPrice)
-    && isNonNegativeNumber(value.actualVolume);
+    && isNonNegativeNumber(value.actualVolume)
+    && Number.isFinite(value.plannedVolume * value.unitPrice)
+    && value.plannedVolume * value.unitPrice <= Number.MAX_SAFE_INTEGER;
 }
 
 function isMonthlyRealization(value: unknown): value is Activity['monthlyRealization'] {

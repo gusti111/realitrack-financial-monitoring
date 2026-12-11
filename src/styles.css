@@ -419,3 +419,21 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+
+/* Operational-readiness and accessibility refinements */
+.dashboard-year-filter { min-width: 118px; }
+.dashboard-year-filter select { max-width: 72px; }
+.row-actions { align-items: center; flex-wrap: nowrap; }
+.table-action { min-width: 40px; min-height: 40px; }
+.button-small { min-height: 36px; }
+.form-field input, .form-field select { min-height: 42px; }
+.month-input { min-height: 34px; }
+.form-error[role="alert"] { padding: 8px 10px; border-radius: 7px; background: var(--red-soft); }
+:root { --muted: #66748a; --muted-strong: #53627a; --green: #087a58; --amber: #98630b; }
+:root[data-theme='dark'] { --muted: #9aa9bf; --muted-strong: #bdc9da; --green: #6bd6ad; --amber: #f1c16c; }
+@media (max-width: 520px) {
+  .dashboard-year-filter { width: 100%; max-width: 180px; }
+  .row-actions { gap: 4px; }
+  .table-action { min-width: 36px; min-height: 36px; }
+}
