@@ -1,0 +1,19 @@
+{
+  "name": "RealiTrack — Financial Monitoring",
+  "short_name": "RealiTrack",
+  "description": "Monitoring anggaran, realisasi keuangan, dan progres kegiatan.",
+  "lang": "id-ID",
+  "start_url": "/realitrack-financial-monitoring/",
+  "scope": "/realitrack-financial-monitoring/",
+  "display": "standalone",
+  "background_color": "#0b1426",
+  "theme_color": "#101c35",
+  "icons": [
+    {
+      "src": "/realitrack-financial-monitoring/realitrack-mark.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
