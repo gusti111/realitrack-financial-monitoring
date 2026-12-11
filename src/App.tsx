@@ -87,6 +87,7 @@ function App() {
   const [cloudReloadKey, setCloudReloadKey] = useState(0);
   const [cloudError, setCloudError] = useState('');
   const [syncStatus, setSyncStatus] = useState<'local' | 'loading' | 'saving' | 'saved' | 'error'>('local');
+  const [importing, setImporting] = useState(false);
   const cloudSaveQueueRef = useRef<Promise<void>>(Promise.resolve());
   const cloudSaveTimerRef = useRef<number | null>(null);
   const skipNextCloudSaveRef = useRef(false);
@@ -373,7 +374,8 @@ function App() {
   };
 
   const handleImport = async (file?: File) => {
-    if (!file) return;
+    if (!file || importing) return;
+    setImporting(true);
     try {
       if (file.size > 5 * 1024 * 1024) {
         throw new Error('Ukuran file melebihi batas 5 MB.');
@@ -422,6 +424,7 @@ function App() {
     } catch (error) {
       notify(error instanceof Error ? error.message : 'File tidak dapat dibaca.');
     } finally {
+      setImporting(false);
       if (importRef.current) importRef.current.value = '';
     }
   };
@@ -598,6 +601,7 @@ function App() {
       {modal?.type === 'item' && selectedActivity && <BudgetItemModal item={modal.item} restoreFocus={modalOpenerRef.current} onClose={() => setModal(null)} onSave={(values) => handleSaveItem(values, modal.item?.id)} />}
       {modal?.type === 'physical' && <PhysicalModal item={modal.item} restoreFocus={modalOpenerRef.current} onClose={() => setModal(null)} onSave={(value) => handleSavePhysical(modal.item.id, value)} />}
       {cloudError && cloudReady && <div className="cloud-error-banner" role="alert"><span>{cloudError}</span><button onClick={() => setCloudReloadKey((value) => value + 1)}>Coba muat ulang</button></div>}
+      {importing && <div className="cloud-import-overlay" role="status" aria-live="polite"><div><span className="import-spinner" aria-hidden="true" /><strong>Mengimpor cadangan</strong><span>Memvalidasi dan menyimpan workspace. Jangan tutup halaman ini.</span></div></div>}
       {toast && <div className="toast-message" role="status" aria-live="polite" aria-atomic="true"><span><Check size={15} /></span>{toast}</div>}
     </div>
   );
