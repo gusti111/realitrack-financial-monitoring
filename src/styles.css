@@ -901,3 +901,29 @@ body { text-rendering: optimizeLegibility; }
     margin-top: 20px;
   }
 }
+
+
+/* Keep nested data tables inside the viewport on narrow screens. */
+@media (max-width: 980px) {
+  .main-area {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: clip;
+  }
+  .page-content {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+  .page-panel,
+  .panel,
+  .table-scroll {
+    max-width: 100%;
+    min-width: 0;
+  }
+  .table-scroll {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+}
