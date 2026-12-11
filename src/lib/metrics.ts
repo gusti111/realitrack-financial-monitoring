@@ -26,7 +26,8 @@ function nonNegativeFinite(value: number): number {
 
 function physicalProgress(item: Activity['items'][number]): number {
   if (!Number.isFinite(item.plannedVolume) || item.plannedVolume <= 0) return 0;
-  return (nonNegativeFinite(item.actualVolume) / item.plannedVolume) * 100;
+  const progress = (nonNegativeFinite(item.actualVolume) / item.plannedVolume) * 100;
+  return Number.isFinite(progress) ? progress : 0;
 }
 
 export function itemBudget(item: Activity['items'][number]): number {
