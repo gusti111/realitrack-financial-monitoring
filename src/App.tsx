@@ -642,6 +642,13 @@ function App() {
       }
 
       const nextData = parsed;
+      if (cloudEnabled && session?.user.id) {
+        writeCloudCache(
+          session.user.id,
+          nextData,
+          cloudRevisionRef.current?.userId === session.user.id ? cloudRevisionRef.current.revision : null,
+        );
+      }
       setData(nextData);
       setSelectedActivityId(nextData.activities[0]?.id ?? '');
       setDashboardYear(nextData.activities[0]?.fiscalYear ?? new Date().getFullYear());
@@ -1161,7 +1168,7 @@ function SettingsView({ activityCount, itemCount, darkMode, onTheme, onExportJso
         <div className="settings-row"><div><strong>Reset workspace demo</strong><span>Perubahan lokal akan diganti dengan data simulasi awal.</span></div><button className="button-danger" onClick={onReset}><Trash2 size={15} /> Reset data demo</button></div>
       </section>
     )}
-    <div className="notice-card"><ShieldCheck size={18} /><div><strong>Catatan penggunaan dan keamanan</strong><p>{storageMode === 'Supabase Cloud' ? 'Workspace cloud dipisahkan berdasarkan akun pengguna dan dibatasi dengan Row Level Security (RLS). Hak akses berbasis peran untuk tim, persetujuan berjenjang, dan audit trail tindakan keuangan belum diterapkan. Gunakan data simulasi sampai proses keamanan dan kebutuhan organisasi divalidasi.' : 'Versi ini berjalan dalam mode demo lokal. Data hanya tersimpan di browser perangkat yang digunakan. Autentikasi, database terpusat, hak akses pengguna, serta audit trail belum aktif. Jangan masukkan data keuangan atau data pribadi yang bersifat rahasia.'}</p></div></div>
+    <div className="notice-card"><ShieldCheck size={18} /><div><strong>Catatan penggunaan dan keamanan</strong><p>{storageMode === 'Supabase Cloud' ? 'Workspace cloud dipisahkan berdasarkan akun pengguna dan dibatasi dengan Row Level Security (RLS). Cache offline tersimpan per perangkat dan konflik versi ditolak agar data baru tidak tertimpa. Riwayat di aplikasi masih berupa catatan workspace pada sisi klien; role organisasi, persetujuan, serta audit trail server yang tidak dapat diubah belum diterapkan.' : 'Versi ini berjalan dalam mode demo lokal. Data dan riwayat hanya tersimpan di browser perangkat ini, bukan dibagikan ke perangkat lain. Autentikasi, database terpusat, dan hak akses pengguna belum aktif. Gunakan data simulasi, bukan data keuangan rahasia.'}</p></div></div>
   </div>;
 }
 
