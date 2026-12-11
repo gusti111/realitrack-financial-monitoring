@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="RealiTrack">
+  <defs>
+    <linearGradient id="bg" x1="8" y1="4" x2="58" y2="61" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#173A77"/>
+      <stop offset="1" stop-color="#245FD2"/>
+    </linearGradient>
+    <linearGradient id="signal" x1="17" y1="44" x2="49" y2="19" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#42BFD0"/>
+      <stop offset="1" stop-color="#78E2BD"/>
+    </linearGradient>
+  </defs>
+  <rect x="1.5" y="1.5" width="61" height="61" rx="18" fill="url(#bg)"/>
+  <path d="M17 46V17h14c7.6 0 11.8 3.7 11.8 9.5S38.6 36 31 36H17m15 0 12 10" fill="none" stroke="#fff" stroke-width="5.1" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="m15 47 9-8 7 2 15-16" fill="none" stroke="url(#signal)" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="m38.8 25.1 7.2-.1-.1 7" fill="none" stroke="#78E2BD" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
