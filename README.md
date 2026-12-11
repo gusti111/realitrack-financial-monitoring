@@ -83,6 +83,7 @@ The current cloud model uses one row per authenticated user:
 | `user_id` | `uuid` | Primary key linked to `auth.users.id`. |
 | `data` | `jsonb` | Workspace object containing the activity collection. |
 | `updated_at` | `timestamptz` | Timestamp of the most recent saved update. |
+| `revision` | `integer` | Version used to detect stale writes from other tabs or devices. |
 
 Three RLS policies control **SELECT**, **INSERT**, and **UPDATE**. Each policy checks that the row's `user_id` matches `auth.uid()`. Anonymous access to the table is not granted.
 
@@ -206,7 +207,8 @@ RealiTrack includes a foundation for authenticated, account-isolated cloud persi
 | Institutional roles and permissions | Not implemented |
 | Invitations and approval workflow | Not implemented |
 | Action-level financial audit trail | Not implemented |
-| Conflict resolution for simultaneous edits | Not implemented; cloud saves are last-write-wins |
+| Concurrent save detection | Implemented with per-workspace revision checks; stale writes are rejected instead of silently overwriting newer data |
+| Automatic conflict merging | Not implemented; users must back up local changes and reconcile them with the latest cloud workspace |
 | Production security and operational review | Still required |
 
 Before operational use, the system would need a reviewed authorization model, server-side audit logging, approval controls, robust concurrency handling, backup and recovery procedures, monitoring, and formal review of financial formulas and reporting requirements.
@@ -215,7 +217,7 @@ For development and portfolio demonstrations:
 
 - Use simulated or non-confidential information.
 - Export JSON backups regularly, especially before switching devices or clearing browser data.
-- Do not edit the same account simultaneously from multiple devices; the current cloud model does not resolve concurrent changes.
+- If another tab or device saves first, RealiTrack rejects the stale save and displays a conflict warning. Export the local workspace as JSON before loading the latest cloud copy; compare and reapply any changes that are still needed.
 - Review current Supabase plan limits and service policies before relying on hosted availability.
 
 ## Repository guide

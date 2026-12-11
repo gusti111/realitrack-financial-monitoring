@@ -27,12 +27,17 @@ export const supabase = cloudEnabled
     })
   : null;
 
-export async function loadCloudWorkspace(userId: string): Promise<WorkspaceData> {
+export interface CloudWorkspaceSnapshot {
+  data: WorkspaceData;
+  revision: number | null;
+}
+
+export async function loadCloudWorkspace(userId: string): Promise<CloudWorkspaceSnapshot> {
   if (!supabase) throw new Error('Konfigurasi Supabase belum lengkap.');
 
   const { data, error } = await supabase
     .from('workspaces')
-    .select('data')
+    .select('data, revision')
     .eq('user_id', userId)
     .maybeSingle();
 
@@ -44,30 +49,92 @@ export async function loadCloudWorkspace(userId: string): Promise<WorkspaceData>
     );
   }
 
-  if (!data) return { activities: [] };
+  if (!data) return { data: { activities: [] }, revision: null };
 
   const workspaceData: unknown = data.data;
   if (!isWorkspaceData(workspaceData)) {
     throw new Error('Struktur data di database tidak valid. Pulihkan dari cadangan JSON setelah diperiksa.');
   }
 
-  return workspaceData;
+  const revision = Number(data.revision);
+  if (!Number.isSafeInteger(revision) || revision < 1) {
+    throw new Error('Versi workspace cloud tidak valid. Hubungi pengelola aplikasi sebelum mengubah data.');
+  }
+
+  return { data: workspaceData, revision };
 }
 
-export async function saveCloudWorkspace(userId: string, workspace: WorkspaceData): Promise<void> {
+export async function saveCloudWorkspace(
+  userId: string,
+  workspace: WorkspaceData,
+  expectedRevision: number | null,
+): Promise<number> {
   if (!supabase) throw new Error('Konfigurasi Supabase belum lengkap.');
   if (!isWorkspaceData(workspace)) throw new Error('Data workspace tidak lolos validasi sebelum disimpan.');
 
-  const { error } = await supabase
-    .from('workspaces')
-    .upsert(
-      {
+  if (expectedRevision === null) {
+    const { data, error } = await supabase
+      .from('workspaces')
+      .insert({
         user_id: userId,
         data: workspace,
         updated_at: new Date().toISOString(),
-      },
-      { onConflict: 'user_id' },
-    );
+        revision: 1,
+      })
+      .select('revision')
+      .single();
 
-  if (error) throw new Error(`Data belum tersinkronisasi: ${error.message}`);
+    if (error) {
+      if (error.code === '23505') {
+        throw new Error(
+          'Konflik sinkronisasi: workspace telah dibuat dari tab atau perangkat lain. Data lokal belum disimpan. Cadangkan data lokal sebagai JSON, lalu muat data cloud terbaru.',
+        );
+      }
+      if (error.code === '42501') {
+        throw new Error('Sesi akun berubah atau tidak memiliki izin menyimpan workspace. Masuk kembali sebelum mencoba lagi.');
+      }
+      throw new Error(`Data belum tersinkronisasi: ${error.message}`);
+    }
+    const revision = Number(data?.revision);
+    if (!Number.isSafeInteger(revision) || revision !== 1) {
+      throw new Error('Database tidak mengembalikan versi awal workspace yang valid.');
+    }
+    return revision;
+  }
+
+  if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 1 || expectedRevision >= 2_147_483_647) {
+    throw new Error('Versi workspace tidak valid. Muat data cloud terbaru sebelum menyimpan.');
+  }
+
+  const nextRevision = expectedRevision + 1;
+  const { data, error } = await supabase
+    .from('workspaces')
+    .update({
+      data: workspace,
+      updated_at: new Date().toISOString(),
+      revision: nextRevision,
+    })
+    .eq('user_id', userId)
+    .eq('revision', expectedRevision)
+    .select('revision')
+    .maybeSingle();
+
+  if (error) {
+    if (error.code === '42501') {
+      throw new Error('Sesi akun berubah atau tidak memiliki izin menyimpan workspace. Masuk kembali sebelum mencoba lagi.');
+    }
+    throw new Error(`Data belum tersinkronisasi: ${error.message}`);
+  }
+
+  if (!data) {
+    throw new Error(
+      'Konflik sinkronisasi: workspace telah diubah dari tab atau perangkat lain. Perubahan ini belum disimpan. Cadangkan data lokal sebagai JSON, lalu muat data cloud terbaru sebelum menggabungkan perubahan.',
+    );
+  }
+
+  const revision = Number(data.revision);
+  if (!Number.isSafeInteger(revision) || revision !== nextRevision) {
+    throw new Error('Database tidak mengembalikan versi workspace yang sesuai.');
+  }
+  return revision;
 }

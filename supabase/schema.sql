@@ -5,6 +5,8 @@ create table if not exists public.workspaces (
   user_id uuid primary key references auth.users (id) on delete cascade,
   data jsonb not null default '{"activities":[]}'::jsonb,
   updated_at timestamptz not null default now(),
+  revision integer not null default 1,
+  constraint workspaces_revision_positive check (revision > 0),
   constraint workspaces_data_is_object check (jsonb_typeof(data) = 'object'),
   constraint workspaces_activities_is_array check (
     (jsonb_typeof(data -> 'activities') = 'array') is true
