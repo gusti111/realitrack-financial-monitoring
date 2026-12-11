@@ -5,13 +5,11 @@ import {
   ArrowDownRight,
   ArrowUpRight,
   BarChart3,
-  Bell,
   BriefcaseBusiness,
   CalendarDays,
   Check,
   ChevronDown,
   ChevronRight,
-  CircleHelp,
   ClipboardList,
   CloudDownload,
   Database,
@@ -694,6 +692,7 @@ function App() {
 
   return (
     <div className="app-shell">
+      <a className="skip-link" href="#main-content">Lewati ke konten utama</a>
       {sidebarOpen && <button className="sidebar-scrim" aria-label="Tutup menu" onClick={() => setSidebarOpen(false)} />}
       <aside className={`sidebar ${sidebarOpen ? 'sidebar-open' : ''}`}>
         <div className="brand-lockup">
@@ -705,7 +704,6 @@ function App() {
         <div className="workspace-switcher">
           <div className="workspace-avatar">{cloudEnabled ? 'CL' : 'LO'}</div>
           <div className="workspace-meta"><strong>{cloudEnabled ? 'Workspace pribadi' : 'Workspace Lokal'}</strong><span>{cloudEnabled ? 'Akun tersinkronisasi' : `Data perangkat ini · ${data.activities[0]?.fiscalYear ?? new Date().getFullYear()}`}</span></div>
-          <ChevronDown size={15} className="muted-icon" />
         </div>
 
         <nav className="side-navigation" aria-label="Navigasi utama">
@@ -724,12 +722,6 @@ function App() {
         </nav>
 
         <div className="sidebar-bottom">
-          <div className="help-card">
-            <div className="help-icon"><CircleHelp size={16} /></div>
-            <strong>Butuh bantuan?</strong>
-            <p>Pelajari cara mengelola data realisasi.</p>
-            <button onClick={() => notify('Panduan penggunaan akan ditambahkan pada pengembangan berikutnya.')}>Lihat panduan <ChevronRight size={13} /></button>
-          </div>
           <div className="profile-row">
             <div className="profile-avatar">GF</div>
             <div className="profile-text"><strong>{cloudEnabled ? (session?.user.email ?? 'Pengguna') : 'Operator Lokal'}</strong><span>{cloudEnabled ? 'Akun cloud' : 'Penyimpanan lokal'}</span></div>
@@ -739,7 +731,7 @@ function App() {
         </div>
       </aside>
 
-      <main className="main-area">
+      <main className="main-area" id="main-content" tabIndex={-1}>
         <header className="topbar">
           <div className="topbar-left">
             <button className="icon-button mobile-menu" aria-label="Buka menu" onClick={() => setSidebarOpen(true)}><Menu size={19} /></button>
@@ -756,7 +748,6 @@ function App() {
               </label>
             )}
             <span className={`environment-chip ${cloudEnabled ? 'cloud-environment-chip' : ''}`}><span /> {cloudEnabled ? (syncStatus === 'saving' ? 'MENYIMPAN' : syncStatus === 'error' ? 'SINKRON GAGAL' : syncStatus === 'loading' ? 'MEMUAT CLOUD' : 'CLOUD SYNC') : 'MODE LOKAL'}</span>
-            <button className="icon-button notification-button" aria-label="Notifikasi" onClick={() => notify('Belum ada notifikasi baru.')}><Bell size={18} /><i /></button>
             <div className="topbar-avatar">GF</div>
           </div>
         </header>
