@@ -12,7 +12,7 @@ A focused workspace for monitoring activity budgets, financial realization, and 
 ![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white)
 ![Supabase](https://img.shields.io/badge/Backend-Supabase-3FCF8E?logo=supabase&logoColor=white)
 
-**Current release: v1.2.1** · Portfolio-stage application · Responsive web interface
+**Current release: v1.2.1** · Portfolio-stage application · Responsive PWA foundation
 
 </div>
 
@@ -32,12 +32,13 @@ The project is built with React and TypeScript, with a Supabase-backed account w
 | --- | --- |
 | **Dashboard** | Budget overview, financial realization, remaining balance, absorption, and physical progress indicators. |
 | **Activity management** | Create, edit, and remove activities with fiscal year, program, funding source, work unit, and status information. |
-| **Budget components** | Organize planned items and costs by spending category. |
+| **Budget components** | Organize planned items and costs by spending category, including item reference, product type, brand, model, technical specifications, and technical notes. |
 | **Physical realization** | Track planned and actual volumes for each budget component. |
 | **Monthly realization** | Record financial realization by spending category and month. |
 | **Periodic reports** | Review quarterly, semester, and annual summaries. |
 | **Data portability** | Export CSV reports and create or restore validated JSON workspace backups (5 MB maximum). |
 | **Workspace preferences** | Use responsive layouts and switch between light and dark themes. |
+| **PWA shell** | Install the application and cache previously visited application assets for a limited offline experience. |
 | **Cloud workspace** | Sign in with email and password, then synchronize a personal workspace to Supabase. |
 | **Account recovery** | Request a password reset and resend a pending signup verification email. |
 | **Printable reports** | Print the annual realization report or save it as PDF from the browser. |
@@ -87,7 +88,7 @@ The current cloud model uses one row per authenticated user:
 
 Three RLS policies control **SELECT**, **INSERT**, and **UPDATE**. Each policy checks that the row's `user_id` matches `auth.uid()`. Anonymous access to the table is not granted.
 
-Cloud persistence is currently **personal and account-scoped**. It is not a shared organization workspace.
+Cloud persistence is currently **personal and account-scoped**. It is not a shared organization workspace. The PWA service worker caches the application shell and previously visited same-origin assets; it does not make Supabase data available offline, synchronize offline edits, or provide a shared local-network server. Multi-user organization workspaces, role-based permissions, and LAN-hosted database mode remain future implementation work.
 
 The database owns `revision` and `updated_at` through a private trigger. Authenticated clients can insert `user_id` and `data`, and update only `data`; they cannot forge revision values or timestamps.
 
@@ -153,6 +154,10 @@ For the first deployment, open **Repository Settings → Pages → Build and dep
 The Supabase Auth Site URL and redirect allow-list must also be synchronized with the production URL. This is managed by the **Sync Supabase Auth URL Configuration** workflow and requires the scoped `SUPABASE_ACCESS_TOKEN` secret described in [SUPABASE_SETUP.md](SUPABASE_SETUP.md). The last verified run still failed with `403 auth_config_write`, so hosted email verification and password recovery must not be treated as ready until that workflow passes.
 
 **Important Pages setting:** GitHub also ran its generated branch/Jekyll Pages workflow on the same push. Set **Settings → Pages → Build and deployment → Source** to **GitHub Actions** so the branch-based Jekyll deployment cannot compete with the tested Vite artifact. After changing it, a successful `RealiTrack Quality Gate` deploy is the only expected Pages publisher.
+
+## Offline and shared-data boundaries
+
+The installed PWA can reopen cached application resources when a device is offline. Supabase authentication, workspace reads/writes, and cross-device synchronization still require an internet connection. Browser storage is device-specific; the current cloud schema also isolates each workspace by user account. Therefore, multiple office laptops do **not** yet share one dataset through a local Wi-Fi network when the internet is unavailable. A future LAN mode requires an always-on local server and a central database on the office network.
 
 ## Demo mode
 
