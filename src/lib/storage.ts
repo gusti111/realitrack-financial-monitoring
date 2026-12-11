@@ -214,14 +214,16 @@ export function isWorkspaceData(value: unknown): value is WorkspaceData {
 }
 
 export function loadWorkspace(): WorkspaceData {
+  let raw: string | null = null;
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    raw = localStorage.getItem(STORAGE_KEY);
     if (!raw) return createInitialWorkspace();
     const parsed: unknown = JSON.parse(raw);
     if (isWorkspaceData(parsed)) return parsed;
     preserveInvalidWorkspace(raw);
     return createInitialWorkspace();
   } catch {
+    if (raw) preserveInvalidWorkspace(raw);
     return createInitialWorkspace();
   }
 }
