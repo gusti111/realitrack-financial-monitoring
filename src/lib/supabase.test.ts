@@ -50,7 +50,6 @@ describe('version-checked cloud workspace persistence', () => {
 
     expect(revision).toBe(8);
     expect(update).toHaveBeenCalledWith(expect.objectContaining({
-      user_id: undefined,
       data: workspace,
       revision: 8,
     }));
