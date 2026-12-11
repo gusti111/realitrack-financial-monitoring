@@ -37,7 +37,7 @@ describe('financial metrics', () => {
   it('normalizes invalid numeric inputs instead of propagating NaN or Infinity', () => {
     const activity = freshDemoWorkspace().activities[0]!;
     activity.items[0]!.unitPrice = Number.POSITIVE_INFINITY;
-    activity.monthlyRealization.atk[0] = Number.NaN;
+    activity.monthlyRealization.atk![0] = Number.NaN;
 
     const metrics = activityMetrics(activity);
     expect(itemBudget(activity.items[0]!)).toBe(0);
@@ -48,7 +48,7 @@ describe('financial metrics', () => {
 
   it('prevents negative monthly values from reducing workspace totals', () => {
     const workspace = freshDemoWorkspace();
-    workspace.activities[0]!.monthlyRealization.atk[0] = -500;
+    workspace.activities[0]!.monthlyRealization.atk![0] = -500;
 
     expect(workspaceMetrics(workspace).realized).toBeGreaterThanOrEqual(0);
     expect(quarterTotals([-5, 10, Number.NaN, 2])).toEqual([10, 2, 0, 0]);
