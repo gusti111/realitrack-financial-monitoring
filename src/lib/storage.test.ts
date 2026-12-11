@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { freshDemoWorkspace } from '../data/demo';
+import { CATEGORY_OPTIONS } from '../types';
 import { isLocalDemoStorage, isWorkspaceData } from './storage';
 
 describe('workspace storage mode', () => {
@@ -118,5 +119,57 @@ describe('workspace import validation', () => {
       unexpectedPayload: 'x'.repeat(5 * 1024 * 1024),
     };
     expect(isWorkspaceData(workspace)).toBe(false);
+  });
+});
+
+
+describe('extended procurement workspace validation', () => {
+  it('accepts user categories, linked purchase records, and audit history', () => {
+    const workspace = freshDemoWorkspace();
+    const custom = { id: 'custom-it', name: 'Perangkat Teknologi Informasi', short: 'Perangkat TI' };
+    workspace.categories = [...CATEGORY_OPTIONS, custom];
+    for (const activity of workspace.activities) {
+      activity.monthlyRealization[custom.id] = Array(12).fill(0);
+      activity.manualMonthlyRealization = { ...activity.monthlyRealization };
+    }
+    const activity = workspace.activities[0]!;
+    const item = {
+      id: 'custom-item',
+      categoryId: custom.id,
+      name: 'Perangkat jaringan',
+      unit: 'Unit',
+      plannedVolume: 2,
+      unitPrice: 1_500_000,
+      actualVolume: 0,
+      specifications: 'Gigabit Ethernet',
+    };
+    activity.items.push(item);
+    activity.purchaseRecords = [{
+      id: 'custom-purchase',
+      budgetItemId: item.id,
+      categoryId: custom.id,
+      name: item.name,
+      specification: item.specifications,
+      quantity: 1,
+      unitPrice: 1_450_000,
+      purchaseDate: `${activity.fiscalYear}-03-15`,
+      supplier: 'Penyedia',
+      reference: 'KW-01',
+      notes: '',
+    }];
+    workspace.logs = [{
+      id: 'log-1',
+      occurredAt: new Date().toISOString(),
+      actor: 'Operator',
+      action: 'Tambah transaksi',
+      summary: 'Pembelian uji',
+      activityId: activity.id,
+    }];
+    expect(isWorkspaceData(workspace)).toBe(true);
+  });
+
+  it('still accepts legacy workspaces without the categories and logs properties', () => {
+    const workspace = freshDemoWorkspace();
+    expect(isWorkspaceData(workspace)).toBe(true);
   });
 });
