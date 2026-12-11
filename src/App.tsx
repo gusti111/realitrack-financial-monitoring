@@ -534,7 +534,7 @@ function App() {
           {data.activities.length === 0 && view !== 'settings' && (
             <EmptyState onCreate={() => openModal({ type: 'activity' })} />
           )}
-          <footer className="page-footer"><span>RealiTrack <b>v1.2.0</b></span><span>{cloudEnabled ? `Cloud workspace · ${syncStatus === 'saved' ? 'Perubahan tersimpan' : syncStatus === 'saving' ? 'Menyimpan perubahan' : syncStatus === 'error' ? 'Perlu pemeriksaan sinkronisasi' : 'Memuat data'}` : 'Local demo workspace · Data tersimpan di browser ini'}</span></footer>
+          <footer className="page-footer"><span>RealiTrack <b>v1.2.1</b></span><span>{cloudEnabled ? `Cloud workspace · ${syncStatus === 'saved' ? 'Perubahan tersimpan' : syncStatus === 'saving' ? 'Menyimpan perubahan' : syncStatus === 'error' ? 'Perlu pemeriksaan sinkronisasi' : 'Memuat data'}` : 'Local demo workspace · Data tersimpan di browser ini'}</span></footer>
         </div>
       </main>
 
