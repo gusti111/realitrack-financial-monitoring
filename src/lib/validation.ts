@@ -107,6 +107,9 @@ export function validatePurchaseRecordInput(
   if (values.budgetItemId && (!item || item.categoryId !== values.categoryId)) {
     return 'Komponen anggaran tidak cocok dengan kategori transaksi.';
   }
+  if (item && values.specification !== item.unit) {
+    return `Satuan transaksi harus sama dengan satuan komponen (${item.unit}).`;
+  }
   const amount = values.quantity * values.unitPrice;
   if (!Number.isFinite(amount) || amount > MAX_SAFE_AMOUNT) return 'Total transaksi melebihi batas angka yang aman.';
   return null;
