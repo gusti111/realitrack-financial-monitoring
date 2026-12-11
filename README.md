@@ -10,9 +10,9 @@ A focused workspace for monitoring activity budgets, financial realization, and 
 ![React](https://img.shields.io/badge/React-19-20232A?logo=react)
 ![TypeScript](https://img.shields.io/badge/TypeScript-7-3178C6?logo=typescript&logoColor=white)
 ![Vite](https://img.shields.io/badge/Vite-8-646CFF?logo=vite&logoColor=white)
-![Supabase](https://img.shields.io/badge/Backend-Supabase-3FCF8E?logo=supabase&logoColor=white)
+![Local First](https://img.shields.io/badge/Storage-Local--First-2563EB)
 
-**Current release: v1.2.1** · Portfolio-stage application · Responsive PWA foundation
+**Current release: v1.2.1** · Portfolio-stage application · Offline-capable local-first PWA
 
 </div>
 
@@ -22,7 +22,7 @@ A focused workspace for monitoring activity budgets, financial realization, and 
 
 RealiTrack brings activity planning and realization monitoring into one structured interface. It helps users organize budget components, record monthly financial realization, follow physical progress, and review periodic summaries without mixing financial and physical indicators.
 
-The project is built with React and TypeScript, with a Supabase-backed account workspace and a separate demo mode for isolated development and browser testing.
+The project is built with React and TypeScript. Its default production mode stores workspace data in the browser on the current device. It does not require an account, send workspace records to a cloud database, or synchronize data between laptops.
 
 > **Project status:** RealiTrack is a portfolio and development project. Demonstration figures are simulated. It is not an approved government, accounting, or institutional financial system and must not be used to process confidential operational data.
 
@@ -41,9 +41,9 @@ The project is built with React and TypeScript, with a Supabase-backed account w
 | **Activity history** | Browse a client-side history of workspace changes with timestamp, actor, action, and summary. |
 | **Data portability** | Export CSV reports, an Excel-compatible multi-sheet workbook, and create or restore validated JSON workspace backups (5 MB maximum). |
 | **Workspace preferences** | Use responsive layouts, switch between light and dark themes, and enjoy restrained page, card, chart, modal, and interaction motion with reduced-motion support. |
-| **PWA and offline continuity** | Install the application and reopen cached assets; previously loaded cloud workspace data can be read and edited on that same device from an account-scoped cache, with revision-checked retry when connectivity returns. |
-| **Cloud workspace** | Sign in with email and password, then synchronize a personal workspace to Supabase. |
-| **Account recovery** | Request a password reset and resend a pending signup verification email. |
+| **PWA and offline access** | Install the PWA or reopen the site after its first successful online visit. The service worker caches the application shell, JavaScript, CSS, and same-origin assets for offline startup. |
+| **Per-device storage** | Store activities, items, transactions, reports, categories, and history in the current browser profile. Data stays on that device online and offline. |
+| **Independent devices** | Each laptop/browser profile has its own workspace. There is no automatic cloud sync, shared workspace, or cross-device access. Use JSON backup/restore only for intentional manual transfer. |
 | **Printable reports** | Print the annual realization report or save it as PDF from the browser. |
 
 ## Technology
@@ -55,45 +55,34 @@ The project is built with React and TypeScript, with a Supabase-backed account w
 | Tooling | Vite 8 | Local development and production builds. |
 | Styling | Custom CSS | Design tokens, responsive layouts, and display themes. |
 | Icons | Lucide React | Consistent interface iconography. |
-| Authentication | Supabase Auth | Email/password account access. |
-| Database | Supabase PostgreSQL | Persist each signed-in user's workspace. |
-| Access control | PostgreSQL Row Level Security | Restrict workspace records by authenticated user ID. |
+| Data storage | Browser localStorage | Persist the current browser profile's independent workspace. |
+| Offline application | PWA service worker | Cache the app shell and static assets for offline startup after the initial online visit. |
 | Unit testing | Vitest | Validate calculation, storage, and input logic. |
 | Browser testing | Playwright | Run end-to-end smoke tests in Chromium. |
 | CI and deployment | GitHub Actions | Audit, typecheck, tests, production build, and verified GitHub Pages deployment. |
 
 ## Architecture
 
-The application is a client-side React application. In cloud mode, Supabase Auth provides the session and the Supabase Data API reads or updates the signed-in user's workspace. PostgreSQL Row Level Security enforces row ownership.
+RealiTrack is a **local-first, per-device web application**. The React interface stores its workspace in the browser using the key realitrack.workspace.v1. The published production application does not send workspace data to Supabase.
 
 ```mermaid
 flowchart TB
-    U[User] --> APP[RealiTrack React application]
-    APP --> AUTH[Supabase Auth]
-    AUTH --> SESSION[Authenticated session]
-    SESSION --> API[Supabase Data API]
-    API --> RLS{PostgreSQL RLS}
-    RLS --> DB[(public.workspaces)]
-    APP --> LOCAL[Local demo workspace]
-    APP --> BACKUP[CSV and JSON tools]
+    U[User on this device] --> APP[RealiTrack PWA]
+    APP --> SW[Service worker]
+    SW --> CACHE[(Cached HTML, JS, CSS, assets)]
+    APP --> DATA[(This browser localStorage)]
+    APP --> BACKUP[Manual JSON backup and restore]
+    OTHER[Another laptop / browser profile] --> OTHERDATA[(Separate localStorage)]
 ```
 
-### Cloud data model
+### Per-device data model
 
-The current cloud model uses one row per authenticated user:
+- Each browser profile stores its own activities, budget items, procurement records, reports, categories, and workspace history.
+- Online access does not upload or synchronize this workspace. Offline access does not change the storage model.
+- A different laptop, browser profile, or cleared browser session starts with a separate workspace.
+- To move data intentionally, export a JSON backup on the source device and import it on the destination device.
 
-| Column | Type | Purpose |
-| --- | --- | --- |
-| `user_id` | `uuid` | Primary key linked to `auth.users.id`. |
-| `data` | `jsonb` | Workspace object containing the activity collection. |
-| `updated_at` | `timestamptz` | Timestamp of the most recent saved update. |
-| `revision` | `integer` | Version used to detect stale writes from other tabs or devices. |
-
-Three RLS policies control **SELECT**, **INSERT**, and **UPDATE**. Each policy checks that the row's `user_id` matches `auth.uid()`. Anonymous access to the table is not granted.
-
-Cloud persistence is currently **personal and account-scoped**. It is not a shared organization workspace. The PWA service worker caches the application shell and previously visited same-origin assets; it does not make Supabase data available offline, synchronize offline edits, or provide a shared local-network server. Multi-user organization workspaces, role-based permissions, and LAN-hosted database mode remain future implementation work.
-
-The database owns `revision` and `updated_at` through a private trigger. Authenticated clients can insert `user_id` and `data`, and update only `data`; they cannot forge revision values or timestamps.
+Supabase persistence code remains isolated behind an explicit development/test opt-in. It is not enabled in the published local-first application. Do not enable cloud mode for the production deployment.
 
 ## Quick start
 
@@ -105,7 +94,7 @@ The database owns `revision` and `updated_at` through a private trigger. Authent
 
 ### Run locally
 
-The repository already includes the public Supabase project URL and publishable key as frontend configuration. A local environment file is not required for the default project.
+No account, database, API key, or environment file is required for the default local-first mode.
 
 ```bash
 git clone https://github.com/gusti111/realitrack-financial-monitoring.git
@@ -114,59 +103,33 @@ npm install
 npm run dev
 ```
 
-Open the local address printed by Vite. The default development address is usually:
-
-`http://localhost:5173`
-
-The application opens its account screen in cloud mode. Email verification and redirect behavior depend on the Supabase Auth URL configuration. The repository includes a GitHub Actions workflow for applying the Site URL and allowed redirect list from `supabase/config.toml`.
-
-### Configure Supabase Auth URLs
-
-The checked-in configuration sets the production URL as the default and retains localhost redirects for development:
-
-| Setting | Production value | Local development |
-| --- | --- | --- |
-| Site URL | `https://gusti111.github.io/realitrack-financial-monitoring/` | `http://localhost:5173` |
-| Allowed redirect URL | `https://gusti111.github.io/realitrack-financial-monitoring/**` | `http://localhost:5173/**` and `http://127.0.0.1:5173/**` |
-
-To synchronize these values with the hosted Supabase project, the repository secret `SUPABASE_ACCESS_TOKEN` must contain a scoped Supabase token with **Auth Config — Read-write** and **Project Settings — Read-write** access for this project. The workflow applies only the Auth URL fields and verifies the result. A successful workflow run is required before treating the hosted redirect configuration as synchronized.
-
-Never paste an access token into source code, a committed file, or a public issue. See [SUPABASE_SETUP.md](SUPABASE_SETUP.md) for the setup notes.
-
-### Optional: use another Supabase project
-
-Copy `.env.example` to `.env.local` and provide the target project's URL and publishable key:
-
-```env
-VITE_SUPABASE_URL=https://your-project-ref.supabase.co
-VITE_SUPABASE_PUBLISHABLE_KEY=sb_publishable_your_public_key
-```
-
-Restart the Vite development server after changing environment values. Only publishable keys belong in browser configuration. **Never place a Supabase secret or service-role key in a `VITE_*` variable.**
+Open the local address printed by Vite. Workspace changes are stored in that browser profile. Another laptop does not receive those changes.
 
 ## Deployment
 
-The production build is published to GitHub Pages at:
+The PWA is published to GitHub Pages at:
 
-`https://gusti111.github.io/realitrack-financial-monitoring/`
+https://gusti111.github.io/realitrack-financial-monitoring/
 
-The **RealiTrack Quality Gate** workflow builds the cloud-connected application and runs its checks first. Only a successful push to `main` can run the deployment job, which publishes the exact `realitrack-cloud-dist` artifact produced by that verified run. Pull request runs do not deploy.
+The **RealiTrack Quality Gate** checks the local-first production build, unit tests, and browser tests. A successful push to main publishes the verified realitrack-local-dist artifact to GitHub Pages.
 
 For the first deployment, open **Repository Settings → Pages → Build and deployment** and set **Source** to **GitHub Actions**. The Vite production base path is configured for this repository; local development continues to use the root path.
 
-The Supabase Auth Site URL and redirect allow-list must also be synchronized with the production URL. This is managed by the **Sync Supabase Auth URL Configuration** workflow and requires the scoped `SUPABASE_ACCESS_TOKEN` secret described in [SUPABASE_SETUP.md](SUPABASE_SETUP.md). The last verified run still failed with `403 auth_config_write`, so hosted email verification and password recovery must not be treated as ready until that workflow passes.
+## Offline access and data boundaries
 
-**Important Pages setting:** GitHub also ran its generated branch/Jekyll Pages workflow on the same push. Set **Settings → Pages → Build and deployment → Source** to **GitHub Actions** so the branch-based Jekyll deployment cannot compete with the tested Vite artifact. After changing it, a successful `RealiTrack Quality Gate` deploy is the only expected Pages publisher.
+**Offline access works after the application has been opened successfully online at least once on that device.** The service worker then stores the app shell and fingerprinted JavaScript/CSS files. RealiTrack can reopen from the cached application when the device is offline.
 
-## Offline and shared-data boundaries
+1. A first-ever visit, a fresh browser profile, or a cleared site cache requires an internet connection to download the application.
+2. Workspace data is stored separately in that browser's local storage. It remains on that device in both online and offline use.
+3. No cloud synchronization, shared office workspace, or automatic cross-laptop transfer is provided.
+4. Clearing browser data can remove the local workspace. Export JSON backups regularly and keep them somewhere safe.
+5. Fonts and other third-party resources may not load offline; the application uses local fallback fonts.
 
-The installed PWA can reopen cached application resources. After a successful cloud load, the current device also keeps an account-scoped local copy of that user's workspace. While offline, the cached workspace can be viewed and edited on that same device. When the browser reports that it is online again, RealiTrack retries the write using the previously loaded revision; if another device has already changed the cloud workspace, the stale write is rejected and the user must reconcile the two versions. There is no automatic merge.
-
-The cache is device-specific and is cleared when the user explicitly signs out. A workspace is synchronized across devices when the same account is online and has access to the Supabase project. Multiple office laptops do **not** share one dataset through local Wi-Fi when the internet is unavailable. A true LAN mode still requires an always-on local server and a central database on the office network. The browser cache is not a replacement for a server-side backup or disaster-recovery plan.
+The PWA cache stores application files, not a shared database. Installing the PWA on another laptop does not copy the first laptop's workspace.
 
 ## Demo mode
 
-A separate demo build is available for local demonstrations and automated browser tests. It uses the tracked `.env.demo` configuration and does not use the connected cloud workspace.
+A separate demo build is available for local demonstrations and automated browser tests. It uses the tracked .env.demo configuration and the same per-device local-storage model.
 
 ```bash
 npm run build:demo
@@ -198,10 +161,10 @@ The **RealiTrack Quality Gate** runs on pushes and pull requests targeting `main
 1. Supabase configuration validation.
 2. Dependency installation and `npm audit --audit-level=high`.
 3. TypeScript type checking and the Vitest unit test suite.
-4. A cloud-connected production build.
+4. A local-first production build.
 5. A separate demo build followed by Playwright Chromium smoke tests.
 
-The cloud-connected production build is uploaded as a GitHub Actions artifact and retained for seven days. Browser tests also cover JSON backup restoration and the report print action. Cloud authentication and persistence still require a real account and email-based verification; demo browser tests do not substitute for that check.
+The local-first production build is uploaded as a GitHub Actions artifact and retained for seven days. Browser tests also cover offline PWA startup, per-browser data isolation, JSON backup restoration, and the report print action.
 
 ## Calculation model
 
@@ -221,22 +184,20 @@ Financial realization and physical progress are recorded separately. The physica
 
 ## Security and current limitations
 
-RealiTrack includes a foundation for authenticated, account-isolated cloud persistence. It does not yet implement the controls expected of an institutional financial system.
+RealiTrack stores workspace data in browser storage on the current device. This is suitable for a local-first portfolio application, not a centrally managed institutional financial system. Browser storage is not encrypted application-level storage and can be removed by clearing site data.
 
 | Capability | Current status |
 | --- | --- |
-| Email/password authentication | Implemented in the application |
-| Password reset and signup verification resend | Implemented in the account interface; live email delivery still requires end-to-end verification |
+| User authentication | Not required in the default local-first application |
 | Printable annual report | Implemented through the browser print dialog |
-| Per-user cloud workspace | Implemented |
-| Row Level Security | Enabled for workspace ownership |
-| Shared team workspace | Not implemented |
-| Institutional roles and permissions | Not implemented |
-| Invitations and approval workflow | Not implemented |
-| Workspace activity history | Implemented as a client-side change log stored with the workspace; it is not immutable or independently verified by the server |
+| Per-device workspace storage | Implemented with browser localStorage |
+| Offline PWA shell | Implemented; requires one successful online visit per device first |
+| Automatic cross-device synchronization | Not available by design |
+| Shared team workspace | Not available by design |
+| Institutional roles and approvals | Not implemented |
+| Workspace activity history | Implemented as a local change log stored with the device workspace; it is not immutable or independently verified by a server |
 | Server-side / tamper-evident financial audit trail | Not implemented |
-| Concurrent save detection | Implemented with per-workspace revision checks; stale writes are rejected instead of silently overwriting newer data |
-| Automatic conflict merging | Not implemented; revision checks reject stale writes, and users must compare the cached copy with the current cloud workspace before retrying |
+| Automatic cloud backup | Not provided; export JSON backups manually |
 | Production security and operational review | Still required |
 
 Before operational use, the system would need a reviewed authorization model, server-side audit logging, approval controls, robust concurrency handling, backup and recovery procedures, monitoring, and formal review of financial formulas and reporting requirements.
@@ -244,9 +205,8 @@ Before operational use, the system would need a reviewed authorization model, se
 For development and portfolio demonstrations:
 
 - Use simulated or non-confidential information.
-- Export JSON backups regularly, especially before switching devices or clearing browser data.
-- If another tab or device saves first, RealiTrack rejects the stale save and displays a conflict warning. Export the local workspace as JSON before loading the latest cloud copy; compare and reapply any changes that are still needed.
-- Review current Supabase plan limits and service policies before relying on hosted availability.
+- Export JSON backups regularly, especially before clearing browser data or moving data to another device.
+- Each device's local workspace is independent. Importing a JSON backup is an explicit manual transfer and does not create ongoing synchronization.
 
 ## Repository guide
 
@@ -293,7 +253,6 @@ realitrack-financial-monitoring/
 ## Project documentation
 
 - [Design system](DESIGN_SYSTEM.md) — visual tokens, responsive rules, components, and accessibility guidance.
-- [Supabase setup](SUPABASE_SETUP.md) — cloud configuration, authentication, and data notes.
 
 ## Origin and attribution
 
@@ -301,9 +260,9 @@ RealiTrack is a substantial React and TypeScript redevelopment of a supplied bud
 
 ## Portfolio positioning
 
-This project demonstrates practical work with React, TypeScript, Supabase Auth, PostgreSQL, Row Level Security, data modeling, responsive interface design, financial calculations, CSV export, JSON validation, and automated testing.
+This project demonstrates practical work with React, TypeScript, local-first data modeling, PWA service workers, offline caching, responsive interface design, financial calculations, CSV/Excel export, JSON validation, and automated testing.
 
-The implementation emphasizes transparent scope and testable foundations. Features that are not yet available—such as institutional RBAC, shared team workspaces, approval flows, a server-side immutable audit trail, automatic conflict merging, and a local-network server—are intentionally identified rather than presented as completed capabilities.
+The implementation emphasizes transparent scope and testable foundations. Features that are intentionally excluded—such as cross-device synchronization and shared workspaces—and controls not yet available—such as institutional RBAC, approval flows, and a server-side immutable audit trail—are clearly distinguished.
 
 ---
 
