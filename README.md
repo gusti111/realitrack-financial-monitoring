@@ -52,8 +52,8 @@ The application is built with React and TypeScript. Its published GitHub Pages b
 | --- | --- |
 | **Dashboard** | View total budget, financial realization, remaining balance, financial absorption, and physical progress. |
 | **Activity management** | Create and manage activities with fiscal year, program, funding source, work unit, location, status, reporting month, and responsible-person details. |
-| **Budget planning** | Add budget components with category, item name, planned volume, unit, and unit price. |
-| **Item specifications** | Record item code, product type, brand, model, technical specifications, and technical notes when relevant. |
+| **Budget planning** | Add budget components with item name, category, planned volume, unit, unit price, and actual volume. The entry form keeps the required fields concise. |
+| **Optional item metadata** | Existing optional item metadata is retained for compatibility, but it is not required in the normal budget-item entry flow. |
 | **Procurement records** | Track purchase date, quantity, unit, unit price, supplier, reference number, and notes. Purchases can be linked to budget components. |
 | **Realization monitoring** | Calculate linked component-level financial and physical realization from purchase records; retain manual monthly realization for months without purchase transactions. |
 | **Issue follow-up** | Record implementation issues and follow-up actions for budget components. |
