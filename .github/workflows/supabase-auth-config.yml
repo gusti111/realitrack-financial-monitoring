@@ -106,11 +106,40 @@ jobs:
             exit 1
           fi
 
-          if ! jq -e --arg site_url "$SITE_URL" --arg uri_allow_list "$URI_ALLOW_LIST" \
-            '.site_url == $site_url and .uri_allow_list == $uri_allow_list' \
-            "$RUNNER_TEMP/auth-config-verify.json" >/dev/null; then
-            echo "::error::Supabase Auth settings do not match supabase/config.toml."
-            exit 1
-          fi
+          python - "$RUNNER_TEMP/auth-config-verify.json" <<'PY'
+          import json
+          import os
+          import sys
 
-          echo "Verified Site URL and redirect allow-list against Supabase."
+          with open(sys.argv[1], encoding="utf-8") as response_file:
+              actual = json.load(response_file)
+
+          expected_site = os.environ["SITE_URL"].strip()
+          actual_site = actual.get("site_url")
+          if isinstance(actual_site, str):
+              actual_site = actual_site.strip()
+
+          def normalize_allow_list(value):
+              if isinstance(value, str):
+                  entries = value.split(",")
+              elif isinstance(value, list):
+                  entries = value
+              else:
+                  raise ValueError("Supabase returned an unsupported redirect allow-list format.")
+              if not all(isinstance(item, str) for item in entries):
+                  raise ValueError("Supabase returned a redirect allow-list with invalid entries.")
+              return {item.strip() for item in entries if item.strip()}
+
+          expected_redirects = normalize_allow_list(os.environ["URI_ALLOW_LIST"])
+          actual_redirects = normalize_allow_list(actual.get("uri_allow_list"))
+
+          if actual_site != expected_site or actual_redirects != expected_redirects:
+              print("::error::Supabase Auth settings differ from supabase/config.toml.")
+              print(f"Expected Site URL: {expected_site}")
+              print(f"Actual Site URL:   {actual_site}")
+              print(f"Expected redirects: {sorted(expected_redirects)}")
+              print(f"Actual redirects:   {sorted(actual_redirects)}")
+              raise SystemExit(1)
+
+          print("Verified Site URL and redirect allow-list against Supabase.")
+          PY
