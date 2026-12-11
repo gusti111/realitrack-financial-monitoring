@@ -130,8 +130,10 @@ test('keeps core screens within a mobile viewport without page-level horizontal 
   };
 
   await expectNoHorizontalOverflow();
+  await page.getByRole('button', { name: 'Buka menu' }).click();
   await page.getByRole('button', { name: 'Daftar Kegiatan', exact: true }).click();
   await expectNoHorizontalOverflow();
+  await page.getByRole('button', { name: 'Buka menu' }).click();
   await page.getByRole('button', { name: 'Rekapitulasi', exact: true }).click();
   await expectNoHorizontalOverflow();
 });
