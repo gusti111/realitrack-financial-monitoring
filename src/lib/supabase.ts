@@ -72,30 +72,65 @@ export async function saveCloudWorkspace(
   if (!supabase) throw new Error('Konfigurasi Supabase belum lengkap.');
   if (!isWorkspaceData(workspace)) throw new Error('Data workspace tidak lolos validasi sebelum disimpan.');
 
-  const { data, error } = await supabase.rpc('save_workspace', {
-    p_user_id: userId,
-    p_data: workspace,
-    p_expected_revision: expectedRevision,
-  });
+  if (expectedRevision === null) {
+    const { data, error } = await supabase
+      .from('workspaces')
+      .insert({
+        user_id: userId,
+        data: workspace,
+        updated_at: new Date().toISOString(),
+        revision: 1,
+      })
+      .select('revision')
+      .single();
+
+    if (error) {
+      if (error.code === '23505') {
+        throw new Error(
+          'Konflik sinkronisasi: workspace telah dibuat dari tab atau perangkat lain. Data lokal belum disimpan. Cadangkan data lokal sebagai JSON, lalu muat data cloud terbaru.',
+        );
+      }
+      if (error.code === '42501') {
+        throw new Error('Sesi akun berubah atau tidak memiliki izin menyimpan workspace. Masuk kembali sebelum mencoba lagi.');
+      }
+      throw new Error(`Data belum tersinkronisasi: ${error.message}`);
+    }
+    return Number(data.revision);
+  }
+
+  if (!Number.isSafeInteger(expectedRevision) || expectedRevision < 1 || expectedRevision >= 2_147_483_647) {
+    throw new Error('Versi workspace tidak valid. Muat data cloud terbaru sebelum menyimpan.');
+  }
+
+  const nextRevision = expectedRevision + 1;
+  const { data, error } = await supabase
+    .from('workspaces')
+    .update({
+      data: workspace,
+      updated_at: new Date().toISOString(),
+      revision: nextRevision,
+    })
+    .eq('user_id', userId)
+    .eq('revision', expectedRevision)
+    .select('revision')
+    .maybeSingle();
 
   if (error) {
-    if (error.code === '40001') {
-      throw new Error(
-        'Konflik sinkronisasi: workspace telah diubah dari tab atau perangkat lain. Perubahan ini belum disimpan. Cadangkan data lokal sebagai JSON, lalu muat data cloud terbaru sebelum menggabungkan perubahan.',
-      );
-    }
-    if (error.code === 'PGRST202' || error.code === '42883') {
-      throw new Error('Fungsi penyimpanan cloud belum diperbarui. Pastikan migrasi RealiTrack terbaru sudah diterapkan.');
-    }
     if (error.code === '42501') {
       throw new Error('Sesi akun berubah atau tidak memiliki izin menyimpan workspace. Masuk kembali sebelum mencoba lagi.');
     }
     throw new Error(`Data belum tersinkronisasi: ${error.message}`);
   }
 
-  const revision = Number(data);
-  if (!Number.isSafeInteger(revision) || revision < 1) {
-    throw new Error('Database tidak mengembalikan versi workspace yang valid.');
+  if (!data) {
+    throw new Error(
+      'Konflik sinkronisasi: workspace telah diubah dari tab atau perangkat lain. Perubahan ini belum disimpan. Cadangkan data lokal sebagai JSON, lalu muat data cloud terbaru sebelum menggabungkan perubahan.',
+    );
+  }
+
+  const revision = Number(data.revision);
+  if (!Number.isSafeInteger(revision) || revision !== nextRevision) {
+    throw new Error('Database tidak mengembalikan versi workspace yang sesuai.');
   }
   return revision;
 }
