@@ -40,6 +40,9 @@ export function validateBudgetItemInput(values: BudgetItemInput): string | null 
   if (!Number.isFinite(values.actualVolume) || values.actualVolume < 0 || values.actualVolume > MAX_SAFE_AMOUNT) {
     return 'Volume aktual harus berupa angka nol atau lebih dan berada dalam batas aman.';
   }
+  if (!Number.isFinite((values.actualVolume / values.plannedVolume) * 100)) {
+    return 'Perbandingan volume aktual terhadap rencana terlalu besar untuk dihitung dengan aman.';
+  }
   const budget = values.plannedVolume * values.unitPrice;
   if (!Number.isFinite(budget) || budget > MAX_SAFE_AMOUNT) {
     return 'Hasil volume dikalikan harga satuan melebihi batas angka yang aman.';
