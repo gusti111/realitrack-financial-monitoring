@@ -9,9 +9,13 @@ vi.mock('@supabase/supabase-js', () => ({
   createClient: vi.fn(() => ({ from: mockFrom })),
 }));
 
-import { loadCloudWorkspace, saveCloudWorkspace } from './supabase';
+import { cloudEnabled, loadCloudWorkspace, saveCloudWorkspace } from './supabase';
 
 describe('version-checked cloud workspace persistence', () => {
+  it('enables cloud access only in the isolated test configuration', () => {
+    expect(cloudEnabled).toBe(true);
+  });
+
   beforeEach(() => {
     mockFrom.mockReset();
   });
