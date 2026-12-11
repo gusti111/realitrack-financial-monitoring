@@ -101,7 +101,7 @@ describe('purchase and category validation', () => {
     budgetItemId: 'item-1',
     categoryId: 'atk',
     name: 'Kertas A4',
-    specification: 'A4 80 gsm',
+    specification: 'Rim',
     quantity: 2,
     unitPrice: 75_000,
     purchaseDate: '2026-04-12',
