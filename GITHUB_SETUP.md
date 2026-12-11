@@ -6,7 +6,9 @@
 - Repository: `realitrack-financial-monitoring`
 - Product name: **RealiTrack — Budget & Activity Realization Monitoring**
 - Default branch: `main`
-- Visibility: **Keep private during development.** Only change to public after the owner confirms the release is complete and reuse/attribution permissions are clear.
+- Visibility: **Public** (verified from GitHub repository metadata).
+
+Because the repository is public, keep all real financial records, account credentials, API secrets, and personal data out of commits and demo fixtures. The Supabase publishable key is public frontend configuration; never add a Supabase secret/service-role key or GitHub token to the repository.
 
 Repository URL: https://github.com/gusti111/realitrack-financial-monitoring
 
@@ -15,7 +17,7 @@ Repository URL: https://github.com/gusti111/realitrack-financial-monitoring
 1. Clone the repository.
 2. Create a focused feature branch for changes.
 3. Install dependencies and run the local application.
-4. Run typecheck, tests, and production build before merging.
+4. Run typecheck, unit tests, and browser tests before merging.
 5. Merge reviewed work into `main`.
 
 Commands:
@@ -33,22 +35,25 @@ Quality checks:
 npm run typecheck
 npm test
 npm run build
+npm run build:demo
+npm run test:e2e
 ```
 
 ## Branch convention
 
-- `main`: reviewed, stable portfolio version.
-- `develop`: integration branch if a team workflow is needed.
+- `main`: reviewed release branch. A successful quality workflow deploys the verified production artifact.
 - `feature/<short-name>`: focused feature or fix branches.
 
-## Free verification
+## GitHub Pages
 
-The repository includes GitHub Actions workflows that run typecheck, unit tests, and the Vite production build when relevant files change. GitHub Free personal accounts include limited monthly Actions usage for private repositories; review the account's billing page before increasing workflow frequency.
+The production URL is:
 
-## Release checklist
+`https://gusti111.github.io/realitrack-financial-monitoring/`
 
-- Build and test workflows pass.
-- Demo values are clearly marked as simulated.
-- No secrets, private financial records, personal data, or environment credentials are committed.
-- Original project contributor permissions and attribution are documented.
-- The owner intentionally decides when to change repository visibility.
+Set **Settings → Pages → Build and deployment → Source** to **GitHub Actions**. The last audit still observed the generated branch/Jekyll Pages workflow running alongside the custom artifact deployment; switch the source to GitHub Actions so it cannot race or overwrite the tested Vite bundle.
+
+## Supabase Auth secret
+
+The repository Actions secret `SUPABASE_ACCESS_TOKEN` must have **Auth Config — Read-write** and **Project Settings — Read-write**. The most recent successful application deploy did not imply Auth settings were synchronized; the latest Auth workflow result still failed with `403 auth_config_write`. Replace the secret with a correctly scoped token, then rerun the Auth configuration workflow.
+
+Never paste any token into source code, issues, or chat.

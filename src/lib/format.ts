@@ -1,7 +1,8 @@
 const currencyFormatter = new Intl.NumberFormat('id-ID', {
   style: 'currency',
   currency: 'IDR',
-  maximumFractionDigits: 0,
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 2,
 });
 
 const numberFormatter = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 1 });
@@ -12,6 +13,7 @@ export function formatCurrency(value: number): string {
 
 export function formatCompactCurrency(value: number): string {
   const amount = Number.isFinite(value) ? value : 0;
+  if (!Number.isInteger(amount)) return formatCurrency(amount);
   if (Math.abs(amount) >= 1_000_000_000) return `Rp ${(amount / 1_000_000_000).toFixed(1).replace('.', ',')} M`;
   if (Math.abs(amount) >= 1_000_000) return `Rp ${(amount / 1_000_000).toFixed(1).replace('.', ',')} jt`;
   if (Math.abs(amount) >= 1_000) return `Rp ${(amount / 1_000).toFixed(0)} rb`;

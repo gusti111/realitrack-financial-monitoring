@@ -60,11 +60,10 @@ describe('version-checked cloud workspace persistence', () => {
 
     expect(revision).toBe(1);
     expect(mockFrom).toHaveBeenCalledWith('workspaces');
-    expect(insert).toHaveBeenCalledWith(expect.objectContaining({
+    expect(insert).toHaveBeenCalledWith({
       user_id: 'user-1',
       data: workspace,
-      revision: 1,
-    }));
+    });
   });
 
   it('updates only the expected revision and increments it once', async () => {
@@ -80,10 +79,7 @@ describe('version-checked cloud workspace persistence', () => {
     const revision = await saveCloudWorkspace('user-1', workspace, 7);
 
     expect(revision).toBe(8);
-    expect(update).toHaveBeenCalledWith(expect.objectContaining({
-      data: workspace,
-      revision: 8,
-    }));
+    expect(update).toHaveBeenCalledWith({ data: workspace });
     expect(query.eq).toHaveBeenNthCalledWith(1, 'user_id', 'user-1');
     expect(query.eq).toHaveBeenNthCalledWith(2, 'revision', 7);
   });

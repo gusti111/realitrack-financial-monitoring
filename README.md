@@ -56,7 +56,7 @@ The project is built with React and TypeScript, with a Supabase-backed account w
 | Access control | PostgreSQL Row Level Security | Restrict workspace records by authenticated user ID. |
 | Unit testing | Vitest | Validate calculation, storage, and input logic. |
 | Browser testing | Playwright | Run end-to-end smoke tests in Chromium. |
-| CI | GitHub Actions | Run audit, typecheck, tests, and production builds. |
+| CI and deployment | GitHub Actions | Audit, typecheck, tests, production build, and verified GitHub Pages deployment. |
 
 ## Architecture
 
@@ -89,6 +89,8 @@ Three RLS policies control **SELECT**, **INSERT**, and **UPDATE**. Each policy c
 
 Cloud persistence is currently **personal and account-scoped**. It is not a shared organization workspace.
 
+The database owns `revision` and `updated_at` through a private trigger. Authenticated clients can insert `user_id` and `data`, and update only `data`; they cannot forge revision values or timestamps.
+
 ## Quick start
 
 ### Requirements
@@ -116,7 +118,7 @@ The application opens its account screen in cloud mode. Email verification and r
 
 ### Configure Supabase Auth URLs
 
-The checked-in development configuration currently uses:
+The checked-in configuration sets the production URL as the default and retains localhost redirects for development:
 
 | Setting | Production value | Local development |
 | --- | --- | --- |
@@ -148,7 +150,9 @@ The **RealiTrack Quality Gate** workflow builds the cloud-connected application 
 
 For the first deployment, open **Repository Settings → Pages → Build and deployment** and set **Source** to **GitHub Actions**. The Vite production base path is configured for this repository; local development continues to use the root path.
 
-The Supabase Auth Site URL and redirect allow-list must also be synchronized with the production URL. This is managed by the **Sync Supabase Auth URL Configuration** workflow and requires the scoped `SUPABASE_ACCESS_TOKEN` secret described in [SUPABASE_SETUP.md](SUPABASE_SETUP.md).
+The Supabase Auth Site URL and redirect allow-list must also be synchronized with the production URL. This is managed by the **Sync Supabase Auth URL Configuration** workflow and requires the scoped `SUPABASE_ACCESS_TOKEN` secret described in [SUPABASE_SETUP.md](SUPABASE_SETUP.md). The last verified run still failed with `403 auth_config_write`, so hosted email verification and password recovery must not be treated as ready until that workflow passes.
+
+**Important Pages setting:** GitHub also ran its generated branch/Jekyll Pages workflow on the same push. Set **Settings → Pages → Build and deployment → Source** to **GitHub Actions** so the branch-based Jekyll deployment cannot compete with the tested Vite artifact. After changing it, a successful `RealiTrack Quality Gate` deploy is the only expected Pages publisher.
 
 ## Demo mode
 
@@ -202,7 +206,7 @@ The current dashboard uses straightforward monitoring calculations:
 | Physical progress | Average of each component's actual-volume percentage |
 | Quarterly / semester totals | Sum of the monthly records in the selected period |
 
-Financial realization and physical progress are recorded separately. The physical progress indicator is a simple average, not a weighted or institutionally approved performance measure. Formula definitions and report formats must be reviewed with the intended organization before any operational adoption.
+Financial realization and physical progress are recorded separately. The physical progress indicator is a simple average, not a weighted or institutionally approved performance measure. New monetary inputs require whole-rupiah values. Legacy fractional values are preserved and displayed without silent rounding; physical volume may be fractional. Formula definitions and report formats must be reviewed with the intended organization before any operational adoption.
 
 ## Security and current limitations
 
@@ -243,6 +247,12 @@ realitrack-financial-monitoring/
 ├── e2e/
 │   └── app.pw.ts
 ├── supabase/
+│   ├── migrations/
+│   │   ├── 20261211015913_create_realitrack_workspaces_rls.sql
+│   │   ├── 20261211025825_limit_workspace_payload_size.sql
+│   │   ├── 20261211031637_require_activities_array.sql
+│   │   ├── 20261211032057_add_workspace_revision.sql
+│   │   └── 20261211041354_manage_workspace_revision_server_side.sql
 │   ├── config.toml
 │   └── schema.sql
 ├── src/
@@ -256,6 +266,7 @@ realitrack-financial-monitoring/
 │   │   ├── format.ts
 │   │   ├── metrics.ts
 │   │   ├── storage.ts
+│   │   ├── authRedirect.ts
 │   │   ├── supabase.ts
 │   │   └── validation.ts
 │   ├── App.tsx

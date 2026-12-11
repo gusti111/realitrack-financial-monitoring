@@ -23,6 +23,15 @@ describe('workspace import validation', () => {
     expect(isWorkspaceData(workspace)).toBe(false);
   });
 
+  it('preserves valid legacy fractional amounts and fractional physical volumes', () => {
+    const legacyAmounts = freshDemoWorkspace();
+    legacyAmounts.activities[0]!.items[0]!.unitPrice = 125000.5;
+    legacyAmounts.activities[0]!.monthlyRealization.atk[0] = 125000.5;
+    legacyAmounts.activities[0]!.items[0]!.plannedVolume = 1.5;
+
+    expect(isWorkspaceData(legacyAmounts)).toBe(true);
+  });
+
   it('rejects negative and non-finite financial values', () => {
     const negativeWorkspace = freshDemoWorkspace();
     const firstItem = negativeWorkspace.activities[0]?.items[0];
