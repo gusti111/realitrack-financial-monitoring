@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { ArrowRight, LockKeyhole, Mail, ShieldCheck } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { buildAuthRedirectUrl } from '../lib/authRedirect';
 
 type AuthMode = 'signin' | 'signup' | 'reset';
 
@@ -16,6 +17,7 @@ export function AuthScreen() {
   const [successMessage, setSuccessMessage] = useState('');
 
   const normalizedEmail = email.trim().toLowerCase();
+  const authRedirectUrl = buildAuthRedirectUrl(window.location.origin, import.meta.env.BASE_URL);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -27,7 +29,7 @@ export function AuthScreen() {
     try {
       if (mode === 'reset') {
         const { error } = await supabase.auth.resetPasswordForEmail(normalizedEmail, {
-          redirectTo: window.location.origin,
+          redirectTo: authRedirectUrl,
         });
         if (error) throw error;
         setSuccessMessage('Permintaan pemulihan dikirim. Periksa kotak masuk dan folder spam email Anda.');
@@ -39,7 +41,7 @@ export function AuthScreen() {
         const { data, error } = await supabase.auth.signUp({
           email: normalizedEmail,
           password,
-          options: { emailRedirectTo: window.location.origin },
+          options: { emailRedirectTo: authRedirectUrl },
         });
         if (error) throw error;
         if (!data.session) {
@@ -79,7 +81,7 @@ export function AuthScreen() {
         options: { emailRedirectTo: window.location.origin },
       });
       if (error) throw error;
-      setSuccessMessage('Email verifikasi dikirim ulang. Periksa kotak masuk dan folder spam.');
+      setSuccessMessage('Jika alamat email tersebut memerlukan verifikasi, tautan akan dikirim ulang. Periksa kotak masuk dan folder spam.');
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'Email verifikasi belum dapat dikirim ulang.');
     } finally {
@@ -136,7 +138,7 @@ export function AuthScreen() {
           </button>
         </form>
         {mode === 'signin' && <button className="auth-link-button" type="button" onClick={() => changeMode('reset')}>Lupa kata sandi?</button>}
-        {verificationPending && mode === 'signup' && (
+        {(mode === 'signin' || (verificationPending && mode === 'signup')) && (
           <button className="auth-link-button" type="button" onClick={() => void resendConfirmation()} disabled={busy}>
             {busy ? 'Mengirim...' : 'Kirim ulang email verifikasi'}
           </button>
