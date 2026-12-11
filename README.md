@@ -31,14 +31,17 @@ The project is built with React and TypeScript, with a Supabase-backed account w
 | Area | What it provides |
 | --- | --- |
 | **Dashboard** | Budget overview, financial realization, remaining balance, absorption, and physical progress indicators. |
-| **Activity management** | Create, edit, and remove activities with fiscal year, program, funding source, work unit, and status information. |
-| **Budget components** | Organize planned items and costs by spending category, including item reference, product type, brand, model, technical specifications, and technical notes. |
-| **Physical realization** | Track planned and actual volumes for each budget component. |
-| **Monthly realization** | Record financial realization by spending category and month. |
-| **Periodic reports** | Review quarterly, semester, and annual summaries. |
-| **Data portability** | Export CSV reports and create or restore validated JSON workspace backups (5 MB maximum). |
+| **Activity management** | Create, edit, and remove activities with fiscal year, program, funding source, work unit, report month, location, signatory, and PPTK details. |
+| **Budget components** | Organize planned items and costs by built-in or custom categories, including item reference, product type, brand, model, technical specifications, and technical notes. |
+| **Procurement ledger** | Record each purchase with date, item specification, quantity, unit price, supplier, and receipt/reference number; optionally link it to a budget component. | 
+| **Physical and financial realization** | Linked purchase quantities and values feed component-level physical and financial realization automatically. Unlinked legacy/manual entries remain supported. |
+| **Issue tracking** | Record implementation issues and follow-up actions per budget component. |
+| **Monthly realization** | Record monthly figures manually when no purchase transaction exists; months containing purchases are calculated from the ledger to prevent duplicate entry. |
+| **Periodic reports** | Review quarterly, semester, and annual summaries with reporting month and signatory information. | 
+| **Activity history** | Browse a client-side history of workspace changes with timestamp, actor, action, and summary. |
+| **Data portability** | Export CSV reports, an Excel-compatible multi-sheet workbook, and create or restore validated JSON workspace backups (5 MB maximum). |
 | **Workspace preferences** | Use responsive layouts and switch between light and dark themes. |
-| **PWA shell** | Install the application and cache previously visited application assets for a limited offline experience. |
+| **PWA and offline continuity** | Install the application and reopen cached assets; previously loaded cloud workspace data can be read and edited on that same device from an account-scoped cache, with revision-checked retry when connectivity returns. |
 | **Cloud workspace** | Sign in with email and password, then synchronize a personal workspace to Supabase. |
 | **Account recovery** | Request a password reset and resend a pending signup verification email. |
 | **Printable reports** | Print the annual realization report or save it as PDF from the browser. |
@@ -157,7 +160,9 @@ The Supabase Auth Site URL and redirect allow-list must also be synchronized wit
 
 ## Offline and shared-data boundaries
 
-The installed PWA can reopen cached application resources when a device is offline. Supabase authentication, workspace reads/writes, and cross-device synchronization still require an internet connection. Browser storage is device-specific; the current cloud schema also isolates each workspace by user account. Therefore, multiple office laptops do **not** yet share one dataset through a local Wi-Fi network when the internet is unavailable. A future LAN mode requires an always-on local server and a central database on the office network.
+The installed PWA can reopen cached application resources. After a successful cloud load, the current device also keeps an account-scoped local copy of that user's workspace. While offline, the cached workspace can be viewed and edited on that same device. When the browser reports that it is online again, RealiTrack retries the write using the previously loaded revision; if another device has already changed the cloud workspace, the stale write is rejected and the user must reconcile the two versions. There is no automatic merge.
+
+The cache is device-specific and is cleared when the user explicitly signs out. A workspace is synchronized across devices when the same account is online and has access to the Supabase project. Multiple office laptops do **not** share one dataset through local Wi-Fi when the internet is unavailable. A true LAN mode still requires an always-on local server and a central database on the office network. The browser cache is not a replacement for a server-side backup or disaster-recovery plan.
 
 ## Demo mode
 
@@ -205,9 +210,10 @@ The current dashboard uses straightforward monitoring calculations:
 | Indicator | Calculation |
 | --- | --- |
 | Component budget | Planned volume × unit price |
-| Financial realization | Sum of monthly financial entries within a category |
+| Financial realization | For a category and month with purchase rows, sum of purchase quantity × purchase unit price; otherwise use the manually entered monthly value |
 | Remaining budget | Total component budget − financial realization |
 | Financial absorption | Financial realization ÷ total budget × 100 |
+| Component realization | Sum the quantity and total value of purchase rows linked to the budget item; when no linked purchase exists, keep the manually entered actual volume | 
 | Physical progress | Average of each component's actual-volume percentage |
 | Quarterly / semester totals | Sum of the monthly records in the selected period |
 
@@ -227,9 +233,10 @@ RealiTrack includes a foundation for authenticated, account-isolated cloud persi
 | Shared team workspace | Not implemented |
 | Institutional roles and permissions | Not implemented |
 | Invitations and approval workflow | Not implemented |
-| Action-level financial audit trail | Not implemented |
+| Workspace activity history | Implemented as a client-side change log stored with the workspace; it is not immutable or independently verified by the server |
+| Server-side / tamper-evident financial audit trail | Not implemented |
 | Concurrent save detection | Implemented with per-workspace revision checks; stale writes are rejected instead of silently overwriting newer data |
-| Automatic conflict merging | Not implemented; users must back up local changes and reconcile them with the latest cloud workspace |
+| Automatic conflict merging | Not implemented; revision checks reject stale writes, and users must compare the cached copy with the current cloud workspace before retrying |
 | Production security and operational review | Still required |
 
 Before operational use, the system would need a reviewed authorization model, server-side audit logging, approval controls, robust concurrency handling, backup and recovery procedures, monitoring, and formal review of financial formulas and reporting requirements.
@@ -296,7 +303,7 @@ RealiTrack is a substantial React and TypeScript redevelopment of a supplied bud
 
 This project demonstrates practical work with React, TypeScript, Supabase Auth, PostgreSQL, Row Level Security, data modeling, responsive interface design, financial calculations, CSV export, JSON validation, and automated testing.
 
-The implementation emphasizes transparent scope and testable foundations. Features that are not yet available—such as institutional RBAC, shared workspaces, approval flows, and action-level audit trails—are intentionally identified rather than presented as completed capabilities.
+The implementation emphasizes transparent scope and testable foundations. Features that are not yet available—such as institutional RBAC, shared team workspaces, approval flows, a server-side immutable audit trail, automatic conflict merging, and a local-network server—are intentionally identified rather than presented as completed capabilities.
 
 ---
 
