@@ -6,6 +6,7 @@ const ACTIVITY_STATUSES: ActivityStatus[] = ['Berjalan', 'Selesai', 'Draf'];
 const CATEGORY_IDS = CATEGORY_OPTIONS.map(({ id }) => id);
 const MAX_ACTIVITIES = 500;
 const MAX_ITEMS_PER_ACTIVITY = 1_000;
+const MAX_WORKSPACE_BYTES = 5 * 1024 * 1024;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -80,8 +81,13 @@ export function isWorkspaceData(value: unknown): value is WorkspaceData {
   const activities = value.activities as Activity[];
   const activityIds = new Set(activities.map((activity) => activity.id));
   const activityCodes = new Set(activities.map((activity) => activity.code.trim().toLowerCase()));
+  if (activityIds.size !== activities.length || activityCodes.size !== activities.length) return false;
 
-  return activityIds.size === activities.length && activityCodes.size === activities.length;
+  try {
+    return new TextEncoder().encode(JSON.stringify(value)).byteLength <= MAX_WORKSPACE_BYTES;
+  } catch {
+    return false;
+  }
 }
 
 export function loadWorkspace(): WorkspaceData {
