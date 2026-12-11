@@ -38,7 +38,7 @@ test('creates an activity, adds a budget item, and saves monthly realization', a
   await page.getByLabel('Volume aktual').fill('2');
   await page.getByRole('button', { name: 'Simpan komponen' }).click();
 
-  await expect(page.getByRole('cell', { name: 'Kertas A4' })).toBeVisible();
+  await expect(page.getByRole('cell', { name: 'Kertas A4', exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: 'Database Bulanan' }).click();
   await page.getByLabel('Kertas dan Cover, Januari').fill('125000');
