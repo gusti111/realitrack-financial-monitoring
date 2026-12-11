@@ -27,14 +27,19 @@ export function validateActivityInput(values: ActivityInput, existingCodes: read
   return null;
 }
 
-export function validateBudgetItemInput(values: BudgetItemInput): string | null {
+export function validateBudgetItemInput(
+  values: BudgetItemInput,
+  allowUnchangedLegacyFractionalPrice = false,
+): string | null {
   if (!values.name.trim()) return 'Nama komponen wajib diisi.';
   if (values.name.trim().length > 300) return 'Nama komponen maksimal 300 karakter.';
   if (!values.unit.trim() || values.unit.length > 40) return 'Satuan wajib diisi dan maksimal 40 karakter.';
   if (!Number.isFinite(values.plannedVolume) || values.plannedVolume <= 0 || values.plannedVolume > MAX_SAFE_AMOUNT) {
     return 'Volume rencana harus lebih besar dari nol dan berada dalam batas angka yang aman.';
   }
-  if (!Number.isSafeInteger(values.unitPrice) || values.unitPrice < 0) {
+  const hasValidMoneyAmount = Number.isSafeInteger(values.unitPrice)
+    || (allowUnchangedLegacyFractionalPrice && Number.isFinite(values.unitPrice));
+  if (!hasValidMoneyAmount || values.unitPrice < 0 || values.unitPrice > MAX_SAFE_AMOUNT) {
     return 'Harga satuan harus berupa rupiah bulat dan tidak boleh negatif.';
   }
   if (!Number.isFinite(values.actualVolume) || values.actualVolume < 0 || values.actualVolume > MAX_SAFE_AMOUNT) {

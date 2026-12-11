@@ -1046,7 +1046,12 @@ function BudgetItemModal({ item, restoreFocus, onClose, onSave }: { item?: Budge
   const submit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const values: BudgetItemFormValues = { name: name.trim(), categoryId, unit: unit.trim(), plannedVolume, unitPrice, actualVolume };
-    const validationError = validateBudgetItemInput(values);
+    const unchangedLegacyFractionalPrice = Boolean(
+      item
+      && !Number.isInteger(item.unitPrice)
+      && unitPrice === item.unitPrice,
+    );
+    const validationError = validateBudgetItemInput(values, unchangedLegacyFractionalPrice);
     if (validationError) { setError(validationError); return; }
     onSave(values);
   };
@@ -1056,7 +1061,7 @@ function BudgetItemModal({ item, restoreFocus, onClose, onSave }: { item?: Budge
       <label className="form-field span-two"><span>Kategori belanja</span><select value={categoryId} onChange={(event) => setCategoryId(event.target.value as CategoryId)}>{CATEGORY_OPTIONS.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></label>
       <label className="form-field"><span>Volume rencana</span><input required type="number" min="0.01" max={Number.MAX_SAFE_INTEGER} step="any" value={plannedVolume} onChange={(event) => setPlannedVolume(Number(event.target.value))} /></label>
       <label className="form-field"><span>Satuan</span><input value={unit} onChange={(event) => setUnit(event.target.value)} placeholder="Paket / Unit / Kegiatan" /></label>
-      <label className="form-field"><span>Harga satuan (Rp)</span><input required type="number" min="0" max={Number.MAX_SAFE_INTEGER} step="1" value={unitPrice} onChange={(event) => setUnitPrice(Number(event.target.value))} /></label>
+      <label className="form-field"><span>Harga satuan (Rp)</span><input required type="number" min="0" max={Number.MAX_SAFE_INTEGER} step={item && !Number.isInteger(item.unitPrice) && unitPrice === item.unitPrice ? 'any' : '1'} value={unitPrice} onChange={(event) => setUnitPrice(Number(event.target.value))} /></label>
       <label className="form-field"><span>Volume aktual</span><input required type="number" min="0" max={Number.MAX_SAFE_INTEGER} step="any" value={actualVolume} onChange={(event) => setActualVolume(Number(event.target.value))} /></label>
       <div className="calculation-preview span-two"><span>Estimasi pagu komponen</span><strong>{formatCurrency(Number.isFinite(plannedVolume * unitPrice) ? plannedVolume * unitPrice : 0)}</strong></div>
       {error && <p className="form-error span-two">{error}</p>}

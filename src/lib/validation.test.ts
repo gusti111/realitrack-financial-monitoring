@@ -49,8 +49,14 @@ describe('budget item input validation', () => {
     })).toContain('Perbandingan volume');
   });
 
-  it('rejects fractional rupiah amounts and fractional component budgets', () => {
-    expect(validateBudgetItemInput({ ...validItem, unitPrice: 125000.5 })).toContain('rupiah bulat');
+  it('rejects new fractional rupiah amounts but can preserve an unchanged legacy price', () => {
+    const legacyPrice = { ...validItem, unitPrice: 125000.5 };
+    expect(validateBudgetItemInput(legacyPrice)).toContain('rupiah bulat');
+    expect(validateBudgetItemInput(legacyPrice, true)).toBeNull();
+    expect(validateBudgetItemInput({ ...legacyPrice, unitPrice: 125001 }, true)).toBeNull();
+  });
+
+  it('allows fractional physical volumes with whole-rupiah unit prices', () => {
     expect(validateBudgetItemInput({ ...validItem, plannedVolume: 1.5, unitPrice: 1001 })).toBeNull();
   });
 
