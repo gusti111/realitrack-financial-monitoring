@@ -851,3 +851,53 @@ body { text-rendering: optimizeLegibility; }
   .metric-card { transition: none; }
   .metric-card:hover { transform: none; }
 }
+
+
+/* Procurement, reporting and audit-history additions */
+.signatory-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 22px;
+}
+.report-signatories {
+  margin-top: 16px;
+  padding: 22px;
+}
+.report-signatories strong {
+  display: block;
+  color: var(--ink);
+  font-size: 12px;
+  letter-spacing: .02em;
+}
+.report-signatories p {
+  margin: 32px 0 4px;
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 700;
+}
+.report-signatories small {
+  color: var(--muted);
+  font-size: 11px;
+}
+.month-input:disabled {
+  color: var(--ink);
+  background: var(--surface-subtle);
+  border-style: dashed;
+  opacity: .8;
+  cursor: not-allowed;
+}
+.category-summary-card .row-actions {
+  margin-top: 5px;
+}
+@media (max-width: 640px) {
+  .signatory-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 26px;
+  }
+  .report-signatories {
+    padding: 16px;
+  }
+  .report-signatories p {
+    margin-top: 20px;
+  }
+}
