@@ -50,13 +50,13 @@ jobs:
       - name: Run unit tests
         run: npm test
 
-      - name: Build cloud-connected production bundle
+      - name: Build local-first production bundle
         run: npm run build
 
-      - name: Upload cloud-connected production build
+      - name: Upload local-first production build
         uses: actions/upload-artifact@v4
         with:
-          name: realitrack-cloud-dist
+          name: realitrack-local-dist
           path: dist/
           if-no-files-found: error
           retention-days: 7
@@ -95,10 +95,10 @@ jobs:
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
 
-      - name: Download verified cloud production build
+      - name: Download verified local-first production build
         uses: actions/download-artifact@v4
         with:
-          name: realitrack-cloud-dist
+          name: realitrack-local-dist
           path: dist
 
       - name: Upload Pages artifact
