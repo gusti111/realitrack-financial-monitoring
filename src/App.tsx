@@ -1331,6 +1331,116 @@ function BudgetItemModal({ item, categories, restoreFocus, onClose, onSave }: { 
   </Modal>;
 }
 
+function CategoryModal({ categories, category, restoreFocus, onClose, onSave }: {
+  categories: BudgetCategory[];
+  category?: BudgetCategory;
+  restoreFocus: HTMLElement | null;
+  onClose: () => void;
+  onSave: (values: Pick<BudgetCategory, 'name' | 'short'>) => void;
+}) {
+  const [name, setName] = useState(category?.name ?? '');
+  const [short, setShort] = useState(category?.short ?? '');
+  const [error, setError] = useState('');
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const normalized = { name: name.trim(), short: (short.trim() || name.trim().slice(0, 22)) };
+    const validationError = validateCategoryInput(normalized, categories, category?.id);
+    if (validationError) { setError(validationError); return; }
+    onSave(normalized);
+  };
+  return <Modal title={category ? 'Edit kategori belanja' : 'Tambah kategori belanja'} description="Kategori digunakan untuk mengelompokkan komponen, transaksi, dan laporan." restoreFocus={restoreFocus} onClose={onClose}>
+    <form className="form-grid" onSubmit={submit}>
+      <label className="form-field span-two"><span>Nama kategori <b>*</b></span><input autoFocus maxLength={120} required value={name} onChange={(event) => setName(event.target.value)} placeholder="Contoh: Peralatan Teknologi Informasi" /></label>
+      <label className="form-field span-two"><span>Nama singkat <b>*</b></span><input maxLength={40} required value={short} onChange={(event) => setShort(event.target.value)} placeholder="Contoh: Perangkat TI" /></label>
+      {error && <p className="form-error span-two" role="alert">{error}</p>}
+      <div className="modal-actions span-two"><button type="button" className="button-secondary" onClick={onClose}>Batal</button><button type="submit" className="button-primary"><Check size={15} /> Simpan kategori</button></div>
+    </form>
+  </Modal>;
+}
+
+function PurchaseModal({ activity, categories, purchase, restoreFocus, onClose, onSave }: {
+  activity: Activity;
+  categories: BudgetCategory[];
+  purchase?: PurchaseRecord;
+  restoreFocus: HTMLElement | null;
+  onClose: () => void;
+  onSave: (values: Omit<PurchaseRecord, 'id'>) => void;
+}) {
+  const initialItem = activity.items.find((item) => item.id === purchase?.budgetItemId)
+    ?? activity.items[0];
+  const [categoryId, setCategoryId] = useState<CategoryId>(purchase?.categoryId ?? initialItem?.categoryId ?? categories[0]?.id ?? '');
+  const linkedItem = activity.items.find((item) => item.id === purchase?.budgetItemId);
+  const [budgetItemId, setBudgetItemId] = useState(purchase?.budgetItemId ?? (initialItem?.categoryId === categoryId ? initialItem.id : ''));
+  const [name, setName] = useState(purchase?.name ?? linkedItem?.name ?? '');
+  const [specification, setSpecification] = useState(purchase?.specification ?? linkedItem?.specifications ?? '');
+  const [quantity, setQuantity] = useState(purchase?.quantity ?? 1);
+  const [unitPrice, setUnitPrice] = useState(purchase?.unitPrice ?? linkedItem?.unitPrice ?? 0);
+  const [purchaseDate, setPurchaseDate] = useState(purchase?.purchaseDate ?? new Date().toISOString().slice(0, 10));
+  const [supplier, setSupplier] = useState(purchase?.supplier ?? '');
+  const [reference, setReference] = useState(purchase?.reference ?? '');
+  const [notes, setNotes] = useState(purchase?.notes ?? '');
+  const [error, setError] = useState('');
+  const matchingItems = activity.items.filter((item) => item.categoryId === categoryId);
+  const total = Number.isFinite(quantity * unitPrice) ? quantity * unitPrice : 0;
+
+  const selectItem = (id: string) => {
+    setBudgetItemId(id);
+    const item = activity.items.find((entry) => entry.id === id);
+    if (item) {
+      setName(item.name);
+      setSpecification(item.specifications ?? item.technicalNotes ?? '');
+    }
+  };
+
+  const changeCategory = (id: string) => {
+    setCategoryId(id);
+    const firstItem = activity.items.find((item) => item.categoryId === id);
+    setBudgetItemId(firstItem?.id ?? '');
+    if (firstItem && !purchase) {
+      setName(firstItem.name);
+      setSpecification(firstItem.specifications ?? firstItem.technicalNotes ?? '');
+      setUnitPrice(firstItem.unitPrice);
+    }
+  };
+
+  const submit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const values = {
+      budgetItemId,
+      categoryId,
+      name: name.trim(),
+      specification: specification.trim(),
+      quantity,
+      unitPrice,
+      purchaseDate,
+      supplier: supplier.trim(),
+      reference: reference.trim(),
+      notes: notes.trim(),
+    };
+    const validationError = validatePurchaseRecordInput(values, activity);
+    if (validationError) { setError(validationError); return; }
+    onSave(values);
+  };
+
+  return <Modal title={purchase ? 'Edit transaksi pembelian' : 'Catat transaksi pembelian'} description="Transaksi yang ditautkan akan memperbarui volume fisik dan realisasi keuangan komponen secara otomatis." restoreFocus={restoreFocus} onClose={onClose}>
+    <form className="form-grid" onSubmit={submit}>
+      <label className="form-field"><span>Tanggal pembelian <b>*</b></span><input required type="date" value={purchaseDate} onChange={(event) => setPurchaseDate(event.target.value)} /></label>
+      <label className="form-field"><span>Kategori belanja <b>*</b></span><select value={categoryId} onChange={(event) => changeCategory(event.target.value)}>{categories.map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}</select></label>
+      <label className="form-field span-two"><span>Komponen anggaran tertaut</span><select value={budgetItemId} onChange={(event) => selectItem(event.target.value)}><option value="">— Tidak ditautkan —</option>{matchingItems.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+      <label className="form-field span-two"><span>Nama barang <b>*</b></span><input autoFocus required maxLength={300} value={name} onChange={(event) => setName(event.target.value)} placeholder="Nama barang yang dibeli" /></label>
+      <label className="form-field span-two"><span>Spesifikasi</span><textarea rows={2} maxLength={2000} value={specification} onChange={(event) => setSpecification(event.target.value)} placeholder="Merek, model, ukuran, kapasitas, atau detail spesifik barang." /></label>
+      <label className="form-field"><span>Jumlah <b>*</b></span><input required type="number" min="0.01" max={Number.MAX_SAFE_INTEGER} step="any" value={quantity} onChange={(event) => setQuantity(Number(event.target.value))} /></label>
+      <label className="form-field"><span>Harga beli satuan (Rp) <b>*</b></span><input required type="number" min="0" max={Number.MAX_SAFE_INTEGER} step="1" value={unitPrice} onChange={(event) => setUnitPrice(Number(event.target.value))} /></label>
+      <label className="form-field"><span>Penyedia / toko</span><input maxLength={200} value={supplier} onChange={(event) => setSupplier(event.target.value)} placeholder="Nama penyedia" /></label>
+      <label className="form-field"><span>Nomor bukti / referensi</span><input maxLength={120} value={reference} onChange={(event) => setReference(event.target.value)} placeholder="Nomor kuitansi atau dokumen" /></label>
+      <label className="form-field span-two"><span>Catatan</span><textarea rows={2} maxLength={1000} value={notes} onChange={(event) => setNotes(event.target.value)} placeholder="Catatan tambahan transaksi." /></label>
+      <div className="calculation-preview span-two"><span>Total realisasi pembelian</span><strong>{formatCurrency(total)}</strong></div>
+      {error && <p className="form-error span-two" role="alert">{error}</p>}
+      <div className="modal-actions span-two"><button type="button" className="button-secondary" onClick={onClose}>Batal</button><button type="submit" className="button-primary"><Check size={15} /> Simpan transaksi</button></div>
+    </form>
+  </Modal>;
+}
+
 function PhysicalModal({ item, restoreFocus, onClose, onSave }: { item: BudgetItem; restoreFocus: HTMLElement | null; onClose: () => void; onSave: (value: number) => void }) {
   const [actualVolume, setActualVolume] = useState(item.actualVolume);
   const progress = item.plannedVolume > 0 ? (actualVolume / item.plannedVolume) * 100 : 0;
