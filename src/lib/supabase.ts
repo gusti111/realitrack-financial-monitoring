@@ -2,20 +2,20 @@ import { createClient } from '@supabase/supabase-js';
 import type { WorkspaceData } from '../types';
 import { isWorkspaceData } from './storage';
 
-// The URL and publishable key are public frontend configuration.
-// They are safe to bundle because exposed data is protected by RLS.
-const DEFAULT_SUPABASE_URL = 'https://zosbazkcccdashxickib.supabase.co';
-const DEFAULT_SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_2r7ElF2gsNqgwQEVHsIfbQ_qyW81fJ0';
-
-const projectUrl = import.meta.env.VITE_SUPABASE_URL?.trim() || DEFAULT_SUPABASE_URL;
+// RealiTrack is local-first by default. Cloud persistence is an explicit
+// opt-in for isolated development/testing builds only.
+const cloudModeRequested = import.meta.env.VITE_REALITRACK_CLOUD_MODE === 'true';
+const demoMode = import.meta.env.VITE_REALITRACK_DEMO_MODE === 'true';
+const projectUrl = import.meta.env.VITE_SUPABASE_URL?.trim() ?? '';
 const publishableKey = (
   import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY?.trim()
   || import.meta.env.VITE_SUPABASE_ANON_KEY?.trim()
-  || DEFAULT_SUPABASE_PUBLISHABLE_KEY
+  || ''
 );
-const demoMode = import.meta.env.VITE_REALITRACK_DEMO_MODE === 'true';
 
-export const cloudEnabled = !demoMode && Boolean(projectUrl && publishableKey);
+export const cloudEnabled = cloudModeRequested
+  && !demoMode
+  && Boolean(projectUrl && publishableKey);
 
 export const supabase = cloudEnabled
   ? createClient(projectUrl, publishableKey, {
