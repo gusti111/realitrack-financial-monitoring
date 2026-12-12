@@ -677,6 +677,11 @@ function App() {
         skipNextCloudSaveRef.current = true;
       } else {
         replaceWorkspace(parsed);
+        // A validated backup has now replaced the damaged primary workspace.
+        // Only then is it safe to remove the older recovery copy.
+        if (recoveryBackup !== null && clearWorkspaceRecovery()) {
+          setRecoveryBackup(null);
+        }
       }
 
       const nextData = parsed;

@@ -224,8 +224,8 @@ describe('workspace recovery when browser storage is full', () => {
       expect(readWorkspaceRecovery()).toBe(damagedPayload);
       expect(values.get('realitrack.workspace.v1')).toBe(damagedPayload);
     } finally {
-      vi.unstubAllGlobals();
       clearWorkspaceRecovery();
+      vi.unstubAllGlobals();
     }
   });
 });
