@@ -663,6 +663,8 @@ export async function buildExcelWorkbook(data: WorkspaceData): Promise<Uint8Arra
       item.plannedVolume, item.unit, item.unitPrice, null, null, null, null, null,
       item.issueDescription ?? '', item.followUp ?? '',
     ]);
+    detailSheet.getColumn(20).hidden = true;
+    setFormula(detailSheet, rowNumber, 20, 'A' + rowNumber + '&"|"&F' + rowNumber, activity.code + '|' + item.id);
     const activityRange = `'Transaksi Pembelian'!$A$${FIRST_DATA_ROW}:$A$${purchaseEnd}`;
     const dateRange = `'Transaksi Pembelian'!$B$${FIRST_DATA_ROW}:$B$${purchaseEnd}`;
     const itemRange = `'Transaksi Pembelian'!$D$${FIRST_DATA_ROW}:$D$${purchaseEnd}`;
@@ -701,22 +703,36 @@ export async function buildExcelWorkbook(data: WorkspaceData): Promise<Uint8Arra
     categoryPurchases.forEach(({ activity, purchase }) => {
       const linkedItem = activity.items.find((item) => item.id === purchase.budgetItemId);
       const rowNumber = categorySheet.rowCount + 1;
-      categorySheet.addRow([
-        activity.code,
-        activity.name,
-        activity.fiscalYear,
-        excelDate(purchase.purchaseDate),
-        purchase.name,
-        purchase.specification,
-        purchase.quantity,
-        linkedItem?.unit ?? purchase.specification,
-        purchase.unitPrice,
-        null,
-        purchase.supplier,
-        purchase.reference,
-        linkedItem?.name ?? '',
-      ]);
-      setFormula(categorySheet, rowNumber, 10, 'G' + rowNumber + '*I' + rowNumber, purchaseAmount(purchase));
+      const masterIndex = purchases.findIndex((entry) =>
+        entry.activity.id === activity.id && entry.purchase.id === purchase.id);
+      const masterRow = FIRST_DATA_ROW + masterIndex;
+      const dataActivityEnd = Math.max(FIRST_DATA_ROW, FIRST_DATA_ROW + data.activities.length - 1);
+      const cachedValues: Array<string | number | Date> = [
+        activity.code, activity.name, activity.fiscalYear, excelDate(purchase.purchaseDate),
+        purchase.name, purchase.specification, purchase.quantity, linkedItem?.unit ?? purchase.specification,
+        purchase.unitPrice, purchaseAmount(purchase), purchase.supplier, purchase.reference, linkedItem?.name ?? '',
+      ];
+      categorySheet.addRow(Array(13).fill(null));
+      const categoryFormulas = [
+        "'Transaksi Pembelian'!$A$" + masterRow,
+        'IFERROR(INDEX(\'Data Kegiatan\'!$C$' + FIRST_DATA_ROW + ':$C$' + dataActivityEnd
+          + ',MATCH(A' + rowNumber + ',\'Data Kegiatan\'!$A$' + FIRST_DATA_ROW + ':$A$' + dataActivityEnd + ',0)),"")',
+        'IFERROR(INDEX(\'Data Kegiatan\'!$B$' + FIRST_DATA_ROW + ':$B$' + dataActivityEnd
+          + ',MATCH(A' + rowNumber + ',\'Data Kegiatan\'!$A$' + FIRST_DATA_ROW + ':$A$' + dataActivityEnd + ',0)),"")',
+        "'Transaksi Pembelian'!$B$" + masterRow,
+        "'Transaksi Pembelian'!$F$" + masterRow,
+        "'Transaksi Pembelian'!$G$" + masterRow,
+        "'Transaksi Pembelian'!$H$" + masterRow,
+        "'Transaksi Pembelian'!$I$" + masterRow,
+        "'Transaksi Pembelian'!$J$" + masterRow,
+        "'Transaksi Pembelian'!$K$" + masterRow,
+        "'Transaksi Pembelian'!$L$" + masterRow,
+        "'Transaksi Pembelian'!$M$" + masterRow,
+        "'Transaksi Pembelian'!$E$" + masterRow,
+      ];
+      categoryFormulas.forEach((formula, columnIndex) =>
+        setFormula(categorySheet, rowNumber, columnIndex + 1, formula, cachedValues[columnIndex]!),
+      );
     });
     if (categoryPurchases.length === 0) {
       categorySheet.addRow(['', '', '', '', 'Belum ada transaksi pada kategori ini.', '', 0, '', 0, null, '', '', '']);
@@ -772,17 +788,42 @@ export async function buildExcelWorkbook(data: WorkspaceData): Promise<Uint8Arra
     } else {
       transactionSheet.addRow(Array(14).fill(null));
     }
-    setFormula(transactionSheet, rowNumber, 11, `IF(OR(H${rowNumber}="",J${rowNumber}=""),"",H${rowNumber}*J${rowNumber})`, entry ? purchaseAmount(entry.purchase) : '');
+    const currentLinkedItem = entry?.activity.items.find((item) =>
+      item.id === entry.purchase.budgetItemId && item.categoryId === entry.purchase.categoryId);
+    if (!entry || currentLinkedItem) {
+      const keyRange = "'Rincian Anggaran'!$T$" + itemStart + ":$T$" + itemEnd;
+      const lookup = (sourceColumn: string) =>
+        "IFERROR(INDEX('Rincian Anggaran'!$" + sourceColumn + "$" + itemStart + ":$" + sourceColumn + "$" + itemEnd
+        + ",MATCH($A" + rowNumber + "&\"|\"&$D" + rowNumber + "," + keyRange + ",0)),\"\")";
+      setFormula(transactionSheet, rowNumber, 3,
+        'IF(OR($A' + rowNumber + '="",$D' + rowNumber + '=""),"",' + lookup('E') + ')',
+        currentLinkedItem ? categories.find((category) => category.id === currentLinkedItem.categoryId)?.name ?? '' : '');
+      setFormula(transactionSheet, rowNumber, 5,
+        'IF(OR($A' + rowNumber + '="",$D' + rowNumber + '=""),"",' + lookup('H') + ')',
+        currentLinkedItem?.name ?? '');
+      setFormula(transactionSheet, rowNumber, 9,
+        'IF(OR($A' + rowNumber + '="",$D' + rowNumber + '=""),"",' + lookup('K') + ')',
+        currentLinkedItem?.unit ?? '');
+    }
+    setFormula(transactionSheet, rowNumber, 11, `IF(OR(H${rowNumber}="",H${rowNumber}<=0,J${rowNumber}=""),"",H${rowNumber}*J${rowNumber})`, entry ? purchaseAmount(entry.purchase) : '');
   }
   styleRows(transactionSheet, FIRST_DATA_ROW, purchaseEnd, {
-    inputColumns: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14],
-    formulaColumns: [11],
+    inputColumns: [1, 2, 4, 6, 7, 8, 10, 12, 13, 14],
+    formulaColumns: [3, 5, 9, 11],
     currencyColumns: [10, 11],
     numberColumns: [8],
     dateColumns: [2],
     wrapColumns: [5, 6, 7, 14],
   });
   for (let row = FIRST_DATA_ROW; row <= purchaseEnd; row += 1) {
+    transactionSheet.getCell(row, 4).dataValidation = {
+      type: 'list',
+      formulae: ["'Rincian Anggaran'!$F$" + itemStart + ":$F$" + itemEnd],
+      allowBlank: false,
+      showErrorMessage: true,
+      errorTitle: 'Komponen tidak valid',
+      error: 'Pilih ID komponen yang tersedia di Rincian Anggaran dan pastikan kode kegiatan sesuai.',
+    };
     transactionSheet.getCell(row, 2).dataValidation = { type: 'date', operator: 'greaterThan', formulae: ['DATE(2000,1,1)'], allowBlank: true };
     transactionSheet.getCell(row, 8).dataValidation = { type: 'decimal', operator: 'greaterThan', formulae: [0], allowBlank: true };
     transactionSheet.getCell(row, 10).dataValidation = { type: 'decimal', operator: 'greaterThanOrEqual', formulae: [0], allowBlank: true };
