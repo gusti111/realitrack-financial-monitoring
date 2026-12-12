@@ -875,7 +875,7 @@ export async function buildExcelWorkbook(data: WorkspaceData): Promise<Uint8Arra
   for (let row = FIRST_DATA_ROW; row <= purchaseEnd; row += 1) {
     transactionSheet.getCell(row, 4).dataValidation = {
       type: 'list',
-      formulae: ['INDIRECT("'Rincian Anggaran'!$F$' + itemStart + ':$F$' + itemEnd + '")'],
+      formulae: ['INDIRECT("\'Rincian Anggaran\'!$F$' + itemStart + ':$F$' + itemEnd + '")'],
       allowBlank: false,
       showErrorMessage: true,
       errorTitle: 'Komponen tidak valid',
@@ -883,7 +883,7 @@ export async function buildExcelWorkbook(data: WorkspaceData): Promise<Uint8Arra
     };
     transactionSheet.getCell(row, 1).dataValidation = {
       type: 'list',
-      formulae: ['INDIRECT("'Data Kegiatan'!$A$' + FIRST_DATA_ROW + ':$A$' + Math.max(FIRST_DATA_ROW, FIRST_DATA_ROW + data.activities.length - 1) + '")'],
+      formulae: ['INDIRECT("\'Data Kegiatan\'!$A$' + FIRST_DATA_ROW + ':$A$' + Math.max(FIRST_DATA_ROW, FIRST_DATA_ROW + data.activities.length - 1) + '")'],
       allowBlank: false,
       showErrorMessage: true,
       errorTitle: 'Kegiatan tidak valid',
