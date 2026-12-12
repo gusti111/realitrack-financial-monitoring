@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { freshDemoWorkspace } from '../data/demo';
-import { activityMetrics, categoryMetrics, itemActualVolume, itemBudget, itemRealizedAmount, quarterTotals, workspaceMetrics } from './metrics';
+import { activityMetrics, categoryMetrics, categoryRealizationBreakdown, itemActualVolume, itemBudget, itemRealizedAmount, quarterTotals, workspaceMetrics } from './metrics';
 
 describe('financial metrics', () => {
   it('calculates activity budget and monthly realization from source rows', () => {
@@ -108,6 +108,93 @@ describe('purchase-aware realization metrics', () => {
       Object.values(activity.monthlyRealization).flat().reduce((sum, value) => sum + value, 0)
       - oldMonthAmount + 25_000,
     );
+  });
+
+  it('reconciles linked purchases, legacy unlinked purchases, and manual fallback separately', () => {
+    const activity = freshDemoWorkspace().activities[0]!;
+    const item = activity.items[0]!;
+    const categoryId = item.categoryId;
+    const manual = Array(12).fill(0) as number[];
+    manual[0] = 5_000;
+    manual[1] = 6_000;
+    manual[2] = 7_000;
+    activity.manualMonthlyRealization = {
+      ...(activity.manualMonthlyRealization ?? activity.monthlyRealization),
+      [categoryId]: manual,
+    };
+    activity.monthlyRealization = {
+      ...activity.monthlyRealization,
+      [categoryId]: manual,
+    };
+    activity.purchaseRecords = [
+      {
+        id: 'linked-january',
+        budgetItemId: item.id,
+        categoryId,
+        name: item.name,
+        specification: item.unit,
+        quantity: 1,
+        unitPrice: 100,
+        purchaseDate: `${activity.fiscalYear}-01-15`,
+        supplier: '',
+        reference: '',
+        notes: '',
+      },
+      {
+        id: 'legacy-unlinked-february',
+        budgetItemId: '',
+        categoryId,
+        name: 'Transaksi lama tanpa tautan',
+        specification: 'pcs',
+        quantity: 2,
+        unitPrice: 100,
+        purchaseDate: `${activity.fiscalYear}-02-15`,
+        supplier: '',
+        reference: 'OLD-001',
+        notes: '',
+      },
+    ];
+
+    const breakdown = categoryRealizationBreakdown(activity, categoryId);
+    const category = categoryMetrics(activity).find((entry) => entry.categoryId === categoryId)!;
+
+    expect(category.monthly.slice(0, 3)).toEqual([100, 200, 7_000]);
+    expect(breakdown.linkedPurchaseRealized).toBe(100);
+    expect(breakdown.unlinkedPurchaseRealized).toBe(200);
+    expect(breakdown.manualRealized).toBe(7_000);
+    expect(breakdown.suppressedManualRealized).toBe(11_000);
+    expect(breakdown.totalRealized).toBe(7_300);
+    expect(category.realized).toBe(breakdown.totalRealized);
+  });
+
+  it('does not let a zero-quantity legacy row suppress manual monthly realization', () => {
+    const activity = freshDemoWorkspace().activities[0]!;
+    const item = activity.items[0]!;
+    const manual = [...(activity.manualMonthlyRealization?.[item.categoryId] ?? activity.monthlyRealization[item.categoryId]!)];
+    manual[3] = 12_345;
+    activity.manualMonthlyRealization = {
+      ...(activity.manualMonthlyRealization ?? activity.monthlyRealization),
+      [item.categoryId]: manual,
+    };
+    activity.purchaseRecords = [{
+      id: 'zero-quantity-legacy',
+      budgetItemId: '',
+      categoryId: item.categoryId,
+      name: 'Baris lama tidak lengkap',
+      specification: 'pcs',
+      quantity: 0,
+      unitPrice: 100,
+      purchaseDate: `${activity.fiscalYear}-04-15`,
+      supplier: '',
+      reference: '',
+      notes: '',
+    }];
+
+    const category = categoryMetrics(activity).find((entry) => entry.categoryId === item.categoryId)!;
+    const breakdown = categoryRealizationBreakdown(activity, item.categoryId);
+    expect(category.monthly[3]).toBe(12_345);
+    expect(breakdown.unlinkedPurchaseRealized).toBe(0);
+    expect(breakdown.manualRealized).toBeGreaterThanOrEqual(12_345);
   });
 
   it('does not include a transaction in a different fiscal year', () => {
