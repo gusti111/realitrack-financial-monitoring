@@ -1004,6 +1004,13 @@ function App() {
               onExportJson={handleExportJson}
               onExportCsv={handleExportCsv}
               onExportExcel={handleExportExcel}
+              desktopUpdateStatus={desktopUpdateStatus}
+              desktopUpdateMessage={desktopUpdateMessage}
+              desktopUpdateProgress={desktopUpdateProgress}
+              onCheckDesktopUpdate={() => void runDesktopUpdateCheck(true)}
+              onInstallDesktopUpdate={() => void installDesktopUpdate()}
+              desktopUpdateVersion={desktopUpdate?.version ?? null}
+              appVersion={appVersion}
               onImport={() => importRef.current?.click()}
               onReset={handleResetDemo}
               storageMode={cloudEnabled ? 'Supabase Cloud' : 'Penyimpanan lokal'}
