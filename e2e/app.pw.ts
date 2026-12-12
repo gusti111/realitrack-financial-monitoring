@@ -101,6 +101,13 @@ test('persists the selected theme across reloads and restores focus after closin
 });
 
 
+test('provides a stable Windows installer download from settings', async ({ page }) => {
+  await page.getByRole('button', { name: 'Pengaturan', exact: true }).click();
+  const installerLink = page.getByRole('link', { name: 'Unduh installer Windows' });
+  await expect(installerLink).toHaveAttribute('href', 'https://github.com/gusti111/realitrack-financial-monitoring/releases/latest/download/RealiTrack-Setup.exe');
+  await expect(installerLink).toHaveAttribute('target', '_blank');
+});
+
 test('restores a validated JSON backup and reports the imported workspace', async ({ page }) => {
   await page.getByRole('button', { name: 'Pengaturan', exact: true }).click();
   const payload = await page.evaluate(() => {

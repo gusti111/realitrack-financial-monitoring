@@ -18,6 +18,8 @@ The desktop package does not replace the browser PWA. Both packages use the same
 
 ## Windows runtime and installer
 
+Download the latest published setup file from [RealiTrack Releases](https://github.com/gusti111/realitrack-financial-monitoring/releases/latest) or use the direct [RealiTrack Setup (.exe)](https://github.com/gusti111/realitrack-financial-monitoring/releases/latest/download/RealiTrack-Setup.exe) link. The same download is available in the application's **Pengaturan → Aplikasi Windows** section. In the desktop app, the link opens in the system's default browser; the opener permission is scoped to this RealiTrack release URL.
+
 The Windows build produces an NSIS setup executable. It uses the system WebView2 runtime through Tauri. Supported Windows 10 and Windows 11 installations commonly already have WebView2. The configured installer uses Tauri's download-bootstrapper behavior when the runtime is missing, so a machine without WebView2 may need an internet connection during installation.
 
 For a completely offline installation on a computer without WebView2, Tauri provides an `offlineInstaller` mode that embeds the WebView2 offline installer. This makes the RealiTrack installer substantially larger (approximately 127 MB in the current Tauri documentation). Do not enable that option unless the client environment actually requires it.
@@ -60,7 +62,7 @@ The app icon is generated from `public/realitrack-mark.svg` during the desktop c
 
 ## Automated build
 
-The `.github/workflows/windows-desktop.yml` workflow builds the NSIS installer on a Windows runner and uploads it as a GitHub Actions artifact. This validates the Windows toolchain and keeps the generated installer out of the source repository.
+The `.github/workflows/windows-desktop.yml` workflow builds the NSIS installer on a Windows runner and uploads it as a GitHub Actions artifact for CI verification. When a release commit is pushed to `main` (commit title begins with `release:`), the workflow also publishes the installer as `RealiTrack-Setup.exe` in GitHub Releases. This keeps generated binaries out of the source repository while providing a stable download link.
 
 ## Deliberate non-goals for this phase
 
