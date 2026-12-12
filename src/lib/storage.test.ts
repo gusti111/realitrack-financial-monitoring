@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { freshDemoWorkspace } from '../data/demo';
 import { CATEGORY_OPTIONS } from '../types';
-import { createInitialWorkspace, isLocalDemoStorage, isWorkspaceData } from './storage';
+import { clearWorkspaceRecovery, createInitialWorkspace, isLocalDemoStorage, isWorkspaceData, loadWorkspace, readWorkspaceRecovery } from './storage';
 
 describe('workspace initialization', () => {
   it('starts with an empty workspace in production and demo data only in demo mode', () => {
@@ -178,5 +178,54 @@ describe('extended procurement workspace validation', () => {
   it('still accepts legacy workspaces without the categories and logs properties', () => {
     const workspace = freshDemoWorkspace();
     expect(isWorkspaceData(workspace)).toBe(true);
+  });
+});
+
+
+describe('workspace recovery preservation', () => {
+  it('preserves unreadable workspace data until the user explicitly clears the recovery copy', () => {
+    const values = new Map<string, string>([['realitrack.workspace.v1', '{"activities":']]);
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => { values.set(key, String(value)); },
+      removeItem: (key: string) => { values.delete(key); },
+    });
+
+    try {
+      const workspace = loadWorkspace();
+      expect(workspace).toEqual({ activities: [] });
+      expect(readWorkspaceRecovery()).toBe('{"activities":');
+      expect(values.get('realitrack.workspace.v1')).toBe('{"activities":');
+
+      expect(clearWorkspaceRecovery()).toBe(true);
+      expect(readWorkspaceRecovery()).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+
+describe('workspace recovery when browser storage is full', () => {
+  it('keeps the damaged source available in memory when saving the recovery key fails', () => {
+    const damagedPayload = '{"activities":';
+    const values = new Map<string, string>([['realitrack.workspace.v1', damagedPayload]]);
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        if (key === 'realitrack.workspace.recovery.v1') throw new Error('QuotaExceededError');
+        values.set(key, String(value));
+      },
+      removeItem: (key: string) => { values.delete(key); },
+    });
+
+    try {
+      expect(loadWorkspace()).toEqual({ activities: [] });
+      expect(readWorkspaceRecovery()).toBe(damagedPayload);
+      expect(values.get('realitrack.workspace.v1')).toBe(damagedPayload);
+    } finally {
+      clearWorkspaceRecovery();
+      vi.unstubAllGlobals();
+    }
   });
 });

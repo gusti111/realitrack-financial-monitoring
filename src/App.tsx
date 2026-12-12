@@ -45,7 +45,7 @@ import { freshDemoWorkspace } from './data/demo';
 import { formatCompactCurrency, formatCurrency, formatMonth, formatNumber, formatPercent, downloadFile } from './lib/format';
 import { activityMetrics, categoryMetrics, itemActualVolume, itemBudget, itemRealizedAmount, purchaseAmount, quarterTotals, workspaceCategoryMetrics, workspaceMetrics } from './lib/metrics';
 import { buildCsv } from './lib/csv';
-import { getWorkspaceCategories, isLocalDemoStorage, isWorkspaceData, loadWorkspace, replaceWorkspace, saveWorkspace } from './lib/storage';
+import { clearWorkspaceRecovery, getWorkspaceCategories, isLocalDemoStorage, isWorkspaceData, loadWorkspace, readWorkspaceRecovery, replaceWorkspace, saveWorkspace } from './lib/storage';
 import { parseNonNegativeNumberInput, validateActivityInput, validateBudgetItemInput, validateCategoryInput, validatePurchaseRecordInput } from './lib/validation';
 import { cloudEnabled, loadCloudWorkspace, saveCloudWorkspace, supabase } from './lib/supabase';
 import { readCloudCache, writeCloudCache, clearCloudCache } from './lib/cloud-cache';
@@ -86,6 +86,9 @@ const defaultMonthly = (categories: readonly BudgetCategory[] = CATEGORY_OPTIONS
 
 function App() {
   const [data, setData] = useState<WorkspaceData>(() => loadWorkspace());
+  const [recoveryBackup, setRecoveryBackup] = useState<string | null>(() => readWorkspaceRecovery());
+  const [recoveryExported, setRecoveryExported] = useState(false);
+  const [localSaveStatus, setLocalSaveStatus] = useState<'saving' | 'saved' | 'error'>('saving');
   const [session, setSession] = useState<import('@supabase/supabase-js').Session | null>(null);
   const [passwordRecovery, setPasswordRecovery] = useState(false);
   const [authChecked, setAuthChecked] = useState(!cloudEnabled);
@@ -262,10 +265,18 @@ function App() {
         if (cloudSaveTimerRef.current === timer) cloudSaveTimerRef.current = null;
       };
     }
+    // Do not replace an unreadable workspace with the temporary empty state.
+    // The preserved payload must remain available until the user exports it
+    // and explicitly chooses to start a fresh local workspace.
+    if (recoveryBackup !== null) return;
+
     if (!saveWorkspace(data)) {
-      setToast('Penyimpanan browser gagal. Ekspor cadangan JSON agar perubahan tidak hilang.');
+      setLocalSaveStatus('error');
+      setToast('Penyimpanan browser gagal. Perubahan belum tersimpan; ekspor cadangan bila masih dapat dilakukan.');
+    } else {
+      setLocalSaveStatus('saved');
     }
-  }, [data, session?.user.id, cloudReady, cloudOwnerId, onlineEpoch]);
+  }, [data, session?.user.id, cloudReady, cloudOwnerId, onlineEpoch, recoveryBackup]);
   useEffect(() => {
     const handleOnline = () => setOnlineEpoch((value) => value + 1);
     window.addEventListener('online', handleOnline);
@@ -470,6 +481,37 @@ function App() {
     notify('Salinan data JSON berhasil dibuat.');
   };
 
+  const handleExportRecovery = () => {
+    if (recoveryBackup === null) return;
+    const stamp = new Date().toISOString().slice(0, 10);
+    let extension = 'json';
+    let mimeType = 'application/json';
+    try {
+      JSON.parse(recoveryBackup);
+    } catch {
+      extension = 'txt';
+      mimeType = 'text/plain;charset=utf-8';
+    }
+    downloadFile(`realitrack-recovery-${stamp}.${extension}`, recoveryBackup, mimeType);
+    setRecoveryExported(true);
+    notify('Salinan pemulihan diunduh. Periksa file tersebut sebelum memulai workspace baru.');
+  };
+
+  const handleStartFreshWorkspace = () => {
+    if (recoveryBackup === null) return;
+    const confirmed = window.confirm(
+      'Pastikan salinan pemulihan sudah diunduh dan disimpan. Workspace lama tidak dapat dipulihkan dari aplikasi setelah salinan ini dihapus. Mulai workspace kosong?',
+    );
+    if (!confirmed) return;
+    if (!clearWorkspaceRecovery()) {
+      notify('Salinan pemulihan tidak dapat dihapus. Periksa izin penyimpanan browser, lalu coba kembali.');
+      return;
+    }
+    setRecoveryBackup(null);
+    setLocalSaveStatus('saving');
+    notify('Workspace kosong siap digunakan. Data baru akan disimpan pada perangkat ini.');
+  };
+
   const handleExportCsv = () => {
     const fields = ['Kode Kegiatan', 'Nama Kegiatan', 'Kategori', 'Bulan', 'Realisasi Keuangan'];
     const rows = data.activities.flatMap((activity) => categoryMetrics(activity, categories).flatMap((category) =>
@@ -637,6 +679,11 @@ function App() {
         skipNextCloudSaveRef.current = true;
       } else {
         replaceWorkspace(parsed);
+        // A validated backup has now replaced the damaged primary workspace.
+        // Only then is it safe to remove the older recovery copy.
+        if (recoveryBackup !== null && clearWorkspaceRecovery()) {
+          setRecoveryBackup(null);
+        }
       }
 
       const nextData = parsed;
@@ -747,12 +794,37 @@ function App() {
                 <ChevronDown size={14} />
               </label>
             )}
-            <span className={`environment-chip ${cloudEnabled ? 'cloud-environment-chip' : ''}`}><span /> {cloudEnabled ? (syncStatus === 'saving' ? 'MENYIMPAN' : syncStatus === 'error' ? 'SINKRON GAGAL' : syncStatus === 'loading' ? 'MEMUAT CLOUD' : 'CLOUD SYNC') : 'MODE LOKAL'}</span>
+            <span
+              className={`environment-chip ${cloudEnabled ? 'cloud-environment-chip' : recoveryBackup !== null || localSaveStatus === 'error' ? 'storage-error-chip' : ''}`}
+              role="status"
+              aria-live="polite"
+            >
+              <span />
+              {cloudEnabled
+                ? (syncStatus === 'saving' ? 'MENYIMPAN' : syncStatus === 'error' ? 'SINKRON GAGAL' : syncStatus === 'loading' ? 'MEMUAT CLOUD' : 'CLOUD SYNC')
+                : recoveryBackup !== null
+                  ? 'PEMULIHAN DIPERLUKAN'
+                  : localSaveStatus === 'error'
+                    ? 'GAGAL DISIMPAN'
+                    : 'LOKAL · TERSIMPAN'}
+            </span>
             <div className="topbar-avatar">GF</div>
           </div>
         </header>
 
         <div className="page-content">
+          {!cloudEnabled && recoveryBackup !== null && (
+            <section className="local-recovery-banner" role="alert" aria-live="assertive">
+              <div>
+                <strong>Data lokal perlu dipulihkan</strong>
+                <p>Data sebelumnya tidak dapat dibaca. Penyimpanan otomatis dijeda agar salinan pemulihan tidak tertimpa. Unduh salinan sebelum melanjutkan.</p>
+              </div>
+              <div className="local-recovery-actions">
+                <button className="button-secondary" onClick={handleExportRecovery}>Unduh salinan pemulihan</button>
+                <button className="button-danger" disabled={!recoveryExported} onClick={handleStartFreshWorkspace}>Mulai workspace baru</button>
+              </div>
+            </section>
+          )}
           <div className="page-heading">
             <div>
               <div className="eyebrow">{page.eyebrow}</div>
@@ -821,7 +893,7 @@ function App() {
           {data.activities.length === 0 && view !== 'settings' && (
             <EmptyState onCreate={() => openModal({ type: 'activity' })} />
           )}
-          <footer className="page-footer"><span>RealiTrack <b>v1.2.1</b></span><span>{cloudEnabled ? `Cloud workspace · ${syncStatus === 'saved' ? 'Perubahan tersimpan' : syncStatus === 'saving' ? 'Menyimpan perubahan' : syncStatus === 'error' ? 'Perlu pemeriksaan sinkronisasi' : 'Memuat data'}` : 'Local workspace · Data tersimpan di perangkat ini'}</span></footer>
+          <footer className="page-footer"><span>RealiTrack <b>v1.2.1</b></span><span>{cloudEnabled ? `Cloud workspace · ${syncStatus === 'saved' ? 'Perubahan tersimpan' : syncStatus === 'saving' ? 'Menyimpan perubahan' : syncStatus === 'error' ? 'Perlu pemeriksaan sinkronisasi' : 'Memuat data'}` : `Local workspace · ${recoveryBackup !== null ? 'Pemulihan diperlukan; penyimpanan dijeda' : localSaveStatus === 'error' ? 'Perubahan belum tersimpan' : 'Tersimpan di perangkat ini'}`}</span></footer>
         </div>
       </main>
 

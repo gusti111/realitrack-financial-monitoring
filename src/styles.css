@@ -1401,3 +1401,78 @@ a:focus-visible,
   .activity-select-wrap { max-width: 96px; flex-basis: 96px; }
   .breadcrumb strong { max-width: 112px; }
 }
+
+
+/* Minimal, persistent feedback for local storage and recovery safety. */
+.storage-error-chip {
+  border-color: #efcccc;
+  background: #fff4f4;
+  color: #a43131;
+}
+.storage-error-chip > span {
+  background: #c64b4b;
+  box-shadow: 0 0 0 3px rgba(198, 75, 75, .12);
+}
+:root[data-theme='dark'] .storage-error-chip {
+  border-color: #684044;
+  background: #3b252a;
+  color: #ffb8b8;
+}
+:root[data-theme='dark'] .storage-error-chip > span {
+  background: #ef8585;
+}
+.local-recovery-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 22px;
+  padding: 15px 17px;
+  border: 1px solid #e8c4c4;
+  border-radius: 10px;
+  background: #fff8f8;
+  color: #702f2f;
+}
+.local-recovery-banner strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 800;
+}
+.local-recovery-banner p {
+  margin: 5px 0 0;
+  color: #795050;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.local-recovery-actions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+:root[data-theme='dark'] .local-recovery-banner {
+  border-color: #684044;
+  background: #302328;
+  color: #ffd1d1;
+}
+:root[data-theme='dark'] .local-recovery-banner p {
+  color: #e6bcbc;
+}
+@media (max-width: 760px) {
+  .local-recovery-banner {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .local-recovery-actions {
+    width: 100%;
+  }
+}
+@media (max-width: 520px) {
+  .local-recovery-actions {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .local-recovery-actions button {
+    width: 100%;
+  }
+}

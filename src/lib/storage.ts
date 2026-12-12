@@ -11,16 +11,20 @@ const MAX_PURCHASES_PER_ACTIVITY = 5_000;
 const MAX_CATEGORIES = 50;
 const MAX_LOGS = 1_000;
 const MAX_WORKSPACE_BYTES = 5 * 1024 * 1024;
+let inMemoryRecoveryCopy: string | null = null;
 
 export function createInitialWorkspace(demoMode = import.meta.env.VITE_REALITRACK_DEMO_MODE === 'true'): WorkspaceData {
   return demoMode ? freshDemoWorkspace() : { activities: [] };
 }
 
 function preserveInvalidWorkspace(raw: string): void {
+  // Keep a page-lifetime copy even when localStorage is full. The invalid
+  // primary value is left untouched, so it can be read again after a reload.
+  inMemoryRecoveryCopy = raw;
   try {
     if (!localStorage.getItem(RECOVERY_KEY)) localStorage.setItem(RECOVERY_KEY, raw);
   } catch {
-    // Recovery copy is best-effort; the application must remain usable if storage is full.
+    // The in-memory copy remains downloadable for this page session.
   }
 }
 
@@ -250,5 +254,32 @@ export function clearWorkspace(): void {
     localStorage.removeItem(STORAGE_KEY);
   } catch (error) {
     console.error('Workspace could not be cleared from local storage.', error);
+  }
+}
+
+
+/**
+ * Returns the original workspace payload preserved when the saved data could
+ * not be parsed or validated. It is intentionally kept until the user makes
+ * an explicit recovery decision.
+ */
+export function readWorkspaceRecovery(): string | null {
+  try {
+    return localStorage.getItem(RECOVERY_KEY) ?? inMemoryRecoveryCopy;
+  } catch {
+    return inMemoryRecoveryCopy;
+  }
+}
+
+/** Remove the preserved recovery copy only after an explicit user decision. */
+export function clearWorkspaceRecovery(): boolean {
+  try {
+    localStorage.removeItem(RECOVERY_KEY);
+    const cleared = localStorage.getItem(RECOVERY_KEY) === null;
+    if (cleared) inMemoryRecoveryCopy = null;
+    return cleared;
+  } catch (error) {
+    console.error('Workspace recovery copy could not be cleared.', error);
+    return false;
   }
 }
