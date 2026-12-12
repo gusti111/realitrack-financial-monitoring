@@ -88,7 +88,7 @@ function createDataSheet(
 }
 
 function uniqueWorksheetName(workbook: Workbook, preferred: string): string {
-  const invalid = /[\\/?*\\[\\]:]/g;
+  const invalid = /[\\\\\/?*\\[\\]]/g;
   const base = String(preferred || 'Rincian')
     .replace(invalid, ' ')
     .replace(/\\s+/g, ' ')
@@ -235,19 +235,22 @@ function addInstructionSheet(workbook: Workbook): void {
   addTitle(sheet, 'PETUNJUK PENGGUNAAN WORKBOOK REALITRACK', 'Workbook Excel untuk membaca, memeriksa, dan melanjutkan pencatatan anggaran serta realisasi.', 2);
   const rows = [
     ['LANGKAH', 'CARA MENGGUNAKAN'],
-    ['1. Mulai dari Ringkasan', 'Lihat jumlah kegiatan, pagu, realisasi, sisa anggaran, dan serapan. Ringkasan menggunakan rumus yang terhubung ke lembar data.'],
-    ['2. Data Kegiatan', 'Satu baris mewakili satu kegiatan. Kolom jumlah komponen, pagu, realisasi, sisa, serapan, dan progres fisik dihitung otomatis.'],
-    ['3. Rincian Anggaran', 'Periksa setiap komponen anggaran. Pagu dihitung dari volume rencana × harga satuan. Realisasi pembelian dijumlahkan dari transaksi yang tertaut pada komponen dan tahun anggaran.'],
-    ['4. Rincian per Kategori', 'Setiap kategori memiliki lembar rincian tersendiri yang memuat transaksi dari seluruh kegiatan, subtotal jumlah, dan total pembelian. Lembar Transaksi Pembelian tetap menjadi sumber data gabungan.'],\n    ['5. Transaksi Pembelian', 'Catat pembelian pada baris kosong berwarna kuning. Isi kode kegiatan, tanggal, kategori, ID komponen, jumlah, satuan, harga satuan, penyedia, dan bukti. Kolom total menghitung jumlah × harga satuan.'],
-    ['5. Input Bulanan', 'Lembar ini berisi realisasi manual yang diambil dari workspace. Kolom bulan berwarna kuning dan dapat disesuaikan jika memang digunakan sebagai input manual.'],
-    ['7. Realisasi Bulanan', 'Rumus memilih total transaksi pada bulan/kategori jika transaksi tersedia. Jika tidak ada transaksi pada bulan/kategori tersebut, rumus menggunakan angka dari Input Bulanan.'],\n    ['8. Database Bulanan', 'Matriks Januari sampai Desember per kegiatan dan kategori. Nilai setiap bulan terhubung ke Realisasi Bulanan; baris terakhir menjumlahkan realisasi seluruh kegiatan per bulan.'],
-    ['9. Rekapitulasi 3-6-12 Bulan', 'Rekap per kategori untuk Triwulan I–IV, Semester I–II, total tahunan, persentase serapan, dan sisa pagu. Semua nilai bersumber dari Realisasi Bulanan.'],
+    ['1. Mulai dari Ringkasan', 'Lihat jumlah kegiatan, jumlah komponen, pagu, realisasi, sisa anggaran, dan tren serapan. Ringkasan menggunakan rumus yang terhubung ke lembar data.'],
+    ['2. Data Kegiatan', 'Satu baris mewakili satu kegiatan. Jumlah komponen, pagu, realisasi, sisa, serapan, dan progres fisik dihitung otomatis.'],
+    ['3. Rincian Anggaran', 'Periksa volume rencana, harga satuan, pagu komponen, realisasi pembelian, volume aktual, sisa pagu, dan progres fisik.'],
+    ['4. Rincian per Kategori', 'Setiap kategori memiliki lembar transaksi tersendiri yang memuat pembelian dari seluruh kegiatan, subtotal jumlah, dan total pembelian.'],
+    ['5. Transaksi Pembelian', 'Lembar gabungan transaksi aktual. Baris kuning adalah input; total pembelian dihitung otomatis dari jumlah × harga satuan.'],
+    ['6. Input Bulanan', 'Berisi realisasi manual dari workspace. Angka pembelian tidak disalin ke sini agar tidak dihitung dua kali.'],
+    ['7. Realisasi Bulanan', 'Rumus mengutamakan total transaksi untuk bulan/kategori terkait. Jika tidak ada transaksi pada bulan/kategori tersebut, rumus memakai angka dari Input Bulanan.'],
+    ['8. Database Bulanan', 'Matriks Januari–Desember untuk setiap kombinasi kegiatan dan kategori. Nilai bulanan terhubung ke Realisasi Bulanan dan baris terakhir menjumlahkan seluruh kegiatan.'],
+    ['9. Rekapitulasi 3-6-12 Bulan', 'Rekap per kegiatan dan kategori untuk Triwulan I–IV, Semester I–II, total tahunan, persentase serapan, dan sisa pagu.'],
     ['Warna kuning', 'Sel input yang dapat diisi atau disesuaikan pengguna.'],
-    ['Warna biru muda', 'Sel berisi rumus. Hindari menimpa rumus jika ingin perhitungan otomatis tetap berjalan.'],
-    ['Warna hijau muda', 'Ringkasan atau hasil akhir.'],
-    ['Penting', 'File Excel adalah salinan laporan. Perubahan di workbook tidak otomatis dikirim kembali ke aplikasi RealiTrack. Gunakan ekspor JSON untuk mencadangkan dan memulihkan seluruh workspace aplikasi.'],
+    ['Warna biru muda', 'Sel rumus. Hindari menimpa rumus bila ingin perhitungan otomatis tetap berjalan.'],
+    ['Warna hijau muda', 'Ringkasan atau hasil total.'],
+    ['Referensi struktur', 'Pola Database Bulanan dan Rekapitulasi Triwulan/Semester/Tahunan mengadaptasi REALKU — Apriyandi04/WEB-Realisasi_Keuangan. Model data dan rumus tetap mengikuti RealiTrack.'],
+    ['Penting', 'File Excel adalah salinan laporan. Perubahan di workbook tidak otomatis dikirim kembali ke aplikasi. Gunakan ekspor JSON untuk mencadangkan dan memulihkan workspace.'],
     ['Kapasitas transaksi', `Disediakan ${TRANSACTION_BUFFER_ROWS} baris input transaksi tambahan. Bila perlu lebih banyak, salin rumus dan format pada kolom Total ke baris berikutnya.`],
-    ['Catatan perhitungan', 'Realisasi fisik adalah rata-rata sederhana persentase volume setiap komponen, sesuai perhitungan aplikasi. Periksa kembali aturan pelaporan instansi sebelum menggunakan laporan untuk keperluan resmi.'],
+    ['Catatan perhitungan', 'Realisasi fisik adalah rata-rata sederhana persentase volume setiap komponen, sesuai perhitungan aplikasi. Periksa kembali aturan pelaporan instansi sebelum digunakan untuk keperluan resmi.'],
   ];
   for (const row of rows) sheet.addRow(row);
   sheet.getRow(4).eachCell((cell) => {
@@ -391,7 +394,6 @@ export async function buildMonthlyExcelWorkbook(
   });
   addFilter(categorySheet, 6, FIRST_DATA_ROW + categorySummary.length - 1);
 
-  const categoryPurchaseSheets: Worksheet[] = [];
   categories.forEach((category) => {
     const sheetName = uniqueWorksheetName(workbook, 'Rincian ' + (category.short || category.name));
     const categorySheet = createDataSheet(
@@ -451,7 +453,6 @@ export async function buildMonthlyExcelWorkbook(
     setFormula(categorySheet, totalRow, 7, quantityFormula, quantityTotal);
     setFormula(categorySheet, totalRow, 10, amountFormula, purchaseTotal);
     styleGroupedTotalRow(categorySheet, totalRow, 13);
-    categoryPurchaseSheets.push(categorySheet);
   });
 
   const transactionSheet = createDataSheet(
