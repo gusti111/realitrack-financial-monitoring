@@ -88,10 +88,9 @@ function createDataSheet(
 }
 
 function uniqueWorksheetName(workbook: Workbook, preferred: string): string {
-  const invalid = /[\\\\\/?*\\[\\]]/g;
   const base = String(preferred || 'Rincian')
-    .replace(invalid, ' ')
-    .replace(/\\s+/g, ' ')
+    .replace(/[\\\/:*?\[\]]/g, ' ')
+    .replace(/\s+/g, ' ')
     .trim()
     .replace(/^'+|'+$/g, '')
     .slice(0, 31) || 'Rincian';
