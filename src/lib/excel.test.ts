@@ -77,6 +77,13 @@ describe('Excel workbook export', () => {
     expect(transactionNames).toEqual(['Kursi kerja ergonomis', 'Pencetakan dokumen kegiatan']);
     expect(transactions?.rowCount).toBe(6);
     expect(workbook.getWorksheet('Ringkasan Bulanan')?.getCell(4, 2).value).toBe(activity.name);
+    const absorption = workbook.getWorksheet('Ringkasan Bulanan')?.getCell(8, 9).value as { formula?: string } | undefined;
+    expect(absorption?.formula).toBe('IFERROR(E8/A8,0)');
+  });
+
+  it('rejects a month index outside the calendar year', async () => {
+    const activity = freshDemoWorkspace().activities[0]!;
+    await expect(buildMonthlyExcelWorkbook(activity, CATEGORY_OPTIONS, 12)).rejects.toThrow(RangeError);
   });
 
   it('creates a valid minimal workbook when a workspace has no activities', async () => {
