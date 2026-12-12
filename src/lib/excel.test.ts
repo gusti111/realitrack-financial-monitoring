@@ -14,8 +14,8 @@ describe('Excel workbook export', () => {
     await workbook.xlsx.load(bytes.buffer as ArrayBuffer);
 
     expect(workbook.worksheets.map((sheet) => sheet.name)).toEqual([
-      'Petunjuk',
       'Ringkasan',
+      'Petunjuk',
       'Data Kegiatan',
       'Rincian Anggaran',
       'Transaksi Pembelian',
