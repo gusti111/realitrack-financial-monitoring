@@ -393,67 +393,6 @@ export async function buildMonthlyExcelWorkbook(
   });
   addFilter(categorySheet, 6, FIRST_DATA_ROW + categorySummary.length - 1);
 
-  categories.forEach((category) => {
-    const sheetName = uniqueWorksheetName(workbook, 'Rincian ' + (category.short || category.name));
-    const categorySheet = createDataSheet(
-      workbook,
-      sheetName,
-      'RINCIAN BELANJA — ' + category.name.toUpperCase(),
-      'Rincian transaksi pembelian untuk kategori ini dari seluruh kegiatan pada workspace.',
-      ['Kode kegiatan', 'Nama kegiatan', 'Tahun', 'Tanggal', 'Nama barang/jasa', 'Spesifikasi', 'Jumlah', 'Satuan', 'Harga satuan', 'Total pembelian', 'Penyedia', 'Nomor bukti', 'Komponen anggaran'],
-      [20, 34, 10, 15, 32, 30, 12, 12, 18, 20, 26, 20, 34],
-    );
-    const categoryPurchases = purchases.filter(({ purchase }) => purchase.categoryId === category.id);
-    categoryPurchases.forEach(({ activity, purchase }) => {
-      const linkedItem = activity.items.find((item) => item.id === purchase.budgetItemId);
-      const rowNumber = categorySheet.rowCount + 1;
-      categorySheet.addRow([
-        activity.code,
-        activity.name,
-        activity.fiscalYear,
-        excelDate(purchase.purchaseDate),
-        purchase.name,
-        purchase.specification,
-        purchase.quantity,
-        linkedItem?.unit ?? purchase.specification,
-        purchase.unitPrice,
-        null,
-        purchase.supplier,
-        purchase.reference,
-        linkedItem?.name ?? '',
-      ]);
-      setFormula(categorySheet, rowNumber, 10, 'G' + rowNumber + '*I' + rowNumber, purchaseAmount(purchase));
-    });
-    if (categoryPurchases.length === 0) {
-      categorySheet.addRow(['', '', '', '', 'Belum ada transaksi pada kategori ini.', '', 0, '', 0, null, '', '', '']);
-    }
-    const firstCategoryRow = FIRST_DATA_ROW;
-    const categoryEndRow = categoryPurchases.length > 0
-      ? firstCategoryRow + categoryPurchases.length - 1
-      : firstCategoryRow;
-    styleRows(categorySheet, firstCategoryRow, categoryEndRow, {
-      formulaColumns: [10],
-      currencyColumns: [9, 10],
-      numberColumns: [7],
-      dateColumns: [4],
-      wrapColumns: [2, 5, 6, 11, 12, 13],
-    });
-    addFilter(categorySheet, 13, categoryEndRow);
-    const totalRow = categoryEndRow + 1;
-    categorySheet.addRow(['', '', '', '', 'TOTAL KATEGORI', '', null, '', '', null, '', '', '']);
-    const quantityTotal = categoryPurchases.reduce((sum, entry) => sum + entry.purchase.quantity, 0);
-    const purchaseTotal = categoryPurchases.reduce((sum, entry) => sum + purchaseAmount(entry.purchase), 0);
-    const quantityFormula = categoryPurchases.length > 0
-      ? 'SUM(G' + firstCategoryRow + ':G' + categoryEndRow + ')'
-      : '0';
-    const amountFormula = categoryPurchases.length > 0
-      ? 'SUM(J' + firstCategoryRow + ':J' + categoryEndRow + ')'
-      : '0';
-    setFormula(categorySheet, totalRow, 7, quantityFormula, quantityTotal);
-    setFormula(categorySheet, totalRow, 10, amountFormula, purchaseTotal);
-    styleGroupedTotalRow(categorySheet, totalRow, 13);
-  });
-
   const transactionSheet = createDataSheet(
     workbook,
     'Transaksi Bulanan',
@@ -737,6 +676,67 @@ export async function buildExcelWorkbook(data: WorkspaceData): Promise<Uint8Arra
     wrapColumns: [3, 8, 9, 18, 19],
   });
   addFilter(detailSheet, 19, FIRST_DATA_ROW + items.length - 1);
+
+  categories.forEach((category) => {
+    const sheetName = uniqueWorksheetName(workbook, 'Rincian ' + (category.short || category.name));
+    const categorySheet = createDataSheet(
+      workbook,
+      sheetName,
+      'RINCIAN BELANJA — ' + category.name.toUpperCase(),
+      'Rincian transaksi pembelian untuk kategori ini dari seluruh kegiatan pada workspace.',
+      ['Kode kegiatan', 'Nama kegiatan', 'Tahun', 'Tanggal', 'Nama barang/jasa', 'Spesifikasi', 'Jumlah', 'Satuan', 'Harga satuan', 'Total pembelian', 'Penyedia', 'Nomor bukti', 'Komponen anggaran'],
+      [20, 34, 10, 15, 32, 30, 12, 12, 18, 20, 26, 20, 34],
+    );
+    const categoryPurchases = purchases.filter(({ purchase }) => purchase.categoryId === category.id);
+    categoryPurchases.forEach(({ activity, purchase }) => {
+      const linkedItem = activity.items.find((item) => item.id === purchase.budgetItemId);
+      const rowNumber = categorySheet.rowCount + 1;
+      categorySheet.addRow([
+        activity.code,
+        activity.name,
+        activity.fiscalYear,
+        excelDate(purchase.purchaseDate),
+        purchase.name,
+        purchase.specification,
+        purchase.quantity,
+        linkedItem?.unit ?? purchase.specification,
+        purchase.unitPrice,
+        null,
+        purchase.supplier,
+        purchase.reference,
+        linkedItem?.name ?? '',
+      ]);
+      setFormula(categorySheet, rowNumber, 10, 'G' + rowNumber + '*I' + rowNumber, purchaseAmount(purchase));
+    });
+    if (categoryPurchases.length === 0) {
+      categorySheet.addRow(['', '', '', '', 'Belum ada transaksi pada kategori ini.', '', 0, '', 0, null, '', '', '']);
+    }
+    const firstCategoryRow = FIRST_DATA_ROW;
+    const categoryEndRow = categoryPurchases.length > 0
+      ? firstCategoryRow + categoryPurchases.length - 1
+      : firstCategoryRow;
+    styleRows(categorySheet, firstCategoryRow, categoryEndRow, {
+      formulaColumns: [10],
+      currencyColumns: [9, 10],
+      numberColumns: [7],
+      dateColumns: [4],
+      wrapColumns: [2, 5, 6, 11, 12, 13],
+    });
+    addFilter(categorySheet, 13, categoryEndRow);
+    const totalRow = categoryEndRow + 1;
+    categorySheet.addRow(['', '', '', '', 'TOTAL KATEGORI', '', null, '', '', null, '', '', '']);
+    const quantityTotal = categoryPurchases.reduce((sum, entry) => sum + entry.purchase.quantity, 0);
+    const purchaseTotal = categoryPurchases.reduce((sum, entry) => sum + purchaseAmount(entry.purchase), 0);
+    const quantityFormula = categoryPurchases.length > 0
+      ? 'SUM(G' + firstCategoryRow + ':G' + categoryEndRow + ')'
+      : '0';
+    const amountFormula = categoryPurchases.length > 0
+      ? 'SUM(J' + firstCategoryRow + ':J' + categoryEndRow + ')'
+      : '0';
+    setFormula(categorySheet, totalRow, 7, quantityFormula, quantityTotal);
+    setFormula(categorySheet, totalRow, 10, amountFormula, purchaseTotal);
+    styleGroupedTotalRow(categorySheet, totalRow, 13);
+  });
 
   const transactionSheet = createDataSheet(
     workbook,
