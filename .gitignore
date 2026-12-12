@@ -13,3 +13,8 @@ coverage/
 
 playwright-report/
 test-results/
+
+# Tauri generated build output and platform icons
+src-tauri/target/
+src-tauri/gen/
+src-tauri/icons/

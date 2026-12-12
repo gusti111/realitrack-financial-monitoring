@@ -106,6 +106,23 @@ The service worker caches the application shell and same-origin application asse
 
 A first visit from a new device or browser profile still needs an internet connection to download the application. The cache contains application files; it does not contain another device's workspace data or provide a shared database. Some third-party resources, such as hosted fonts, may not be available offline.
 
+## Windows desktop application
+
+RealiTrack can also be packaged as a Windows desktop installer. The desktop build embeds the existing React application, so the installed app can open without a previous online visit.
+
+The desktop version keeps the existing local-first workspace and JSON backup/import flow. It does not add cloud synchronization or a new database. Data belongs to that Windows application profile and is not automatically shared with the browser PWA or another computer. Export a JSON backup when moving data or keeping a separate copy.
+
+Build and run on Windows:
+
+    npm install
+    npm run desktop:dev
+
+Build the NSIS setup executable:
+
+    npm run desktop:build
+
+The installer is generated under `src-tauri/target/release/bundle/nsis/`. See [Windows desktop notes](docs/DESKTOP_WINDOWS.md) for installation, offline use, and data-storage limitations.
+
 ## Technology stack
 
 | Layer | Technology | Purpose |
