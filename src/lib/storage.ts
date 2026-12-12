@@ -252,3 +252,28 @@ export function clearWorkspace(): void {
     console.error('Workspace could not be cleared from local storage.', error);
   }
 }
+
+
+/**
+ * Returns the original workspace payload preserved when the saved data could
+ * not be parsed or validated. It is intentionally kept until the user makes
+ * an explicit recovery decision.
+ */
+export function readWorkspaceRecovery(): string | null {
+  try {
+    return localStorage.getItem(RECOVERY_KEY);
+  } catch {
+    return null;
+  }
+}
+
+/** Remove the preserved recovery copy only after an explicit user decision. */
+export function clearWorkspaceRecovery(): boolean {
+  try {
+    localStorage.removeItem(RECOVERY_KEY);
+    return localStorage.getItem(RECOVERY_KEY) === null;
+  } catch (error) {
+    console.error('Workspace recovery copy could not be cleared.', error);
+    return false;
+  }
+}

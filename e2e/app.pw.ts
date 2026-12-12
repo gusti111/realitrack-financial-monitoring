@@ -217,6 +217,35 @@ test('keeps core screens within mobile, tablet, and desktop viewports', async ({
 });
 
 
+test('preserves unreadable local data and pauses writes until the user makes a recovery decision', async ({ page }) => {
+  const damagedPayload = '{"activities":';
+  await page.evaluate((payload) => {
+    localStorage.setItem('realitrack.workspace.v1', payload);
+  }, damagedPayload);
+
+  await page.reload();
+  const recoveryNotice = page.getByRole('alert');
+  await expect(recoveryNotice).toContainText('Data lokal perlu dipulihkan');
+
+  const preservedPayload = await page.evaluate(() => localStorage.getItem('realitrack.workspace.v1'));
+  expect(preservedPayload).toBe(damagedPayload);
+
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Unduh salinan pemulihan' }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/realitrack-recovery-.*\.txt$/);
+
+  page.once('dialog', (dialog) => dialog.accept());
+  await page.getByRole('button', { name: 'Mulai workspace baru' }).click();
+  await expect(recoveryNotice).toHaveCount(0);
+
+  const newWorkspace = await page.evaluate(() => {
+    const raw = localStorage.getItem('realitrack.workspace.v1');
+    return raw ? JSON.parse(raw) : null;
+  });
+  expect(newWorkspace).toEqual({ activities: [] });
+});
+
 test('reopens the PWA offline and keeps workspace data isolated per browser profile', async ({ page, context, browser }) => {
   await page.goto('/realitrack-financial-monitoring/');
   await expect(page.getByRole('heading', { name: 'Ringkasan anggaran' })).toBeVisible();
