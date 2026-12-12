@@ -12,6 +12,33 @@ const createActivity = (
   activity: Omit<Activity, 'updatedAt'>,
 ): Activity => ({ ...activity, updatedAt: new Date().toISOString() });
 
+type DemoPurchaseSeed = [itemId: string, month: number, day: number, amount: number, quantity: number, name: string];
+
+function createDemoPurchaseRecords(
+  activityCode: string,
+  items: Activity['items'],
+  seeds: DemoPurchaseSeed[],
+) {
+  return seeds.map(([itemId, month, day, amount, quantity, name], index) => {
+    const item = items.find((entry) => entry.id === itemId);
+    if (!item) throw new Error(`Komponen simulasi ${itemId} tidak ditemukan.`);
+    const serial = String(index + 1).padStart(3, '0');
+    return {
+      id: `demo-purchase-${activityCode.toLowerCase()}-${serial}`,
+      budgetItemId: item.id,
+      categoryId: item.categoryId,
+      name,
+      specification: item.unit,
+      quantity,
+      unitPrice: amount / quantity,
+      purchaseDate: `2026-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`,
+      supplier: ['CV Simulasi Perlengkapan', 'Toko Contoh Mandiri', 'PT Simulasi Pengadaan'][index % 3]!,
+      reference: `SIM-${activityCode}-${serial}`,
+      notes: 'DATA SIMULASI untuk demonstrasi RealiTrack; bukan bukti transaksi atau data pengadaan riil.',
+    };
+  });
+}
+
 export const demoWorkspace: WorkspaceData = {
   activities: [
     createActivity({
