@@ -5,8 +5,10 @@ const isGitHubActions = (
   globalThis as unknown as { process?: { env?: { GITHUB_ACTIONS?: string } } }
 ).process?.env?.GITHUB_ACTIONS === 'true';
 
-export default defineConfig({
-  base: isGitHubActions ? '/realitrack-financial-monitoring/' : '/',
+export default defineConfig(({ mode }) => ({
+  // The desktop build embeds the frontend files; relative paths work with its local asset protocol.
+  // Browser development and GitHub Pages keep their existing base paths.
+  base: mode === 'desktop' ? './' : isGitHubActions ? '/realitrack-financial-monitoring/' : '/',
   plugins: [react()],
   server: { host: '0.0.0.0' },
-});
+}));
