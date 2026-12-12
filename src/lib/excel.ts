@@ -237,11 +237,12 @@ export async function buildExcelWorkbook(data: WorkspaceData): Promise<Uint8Arra
       workspaceMetrics(data).realized,
       workspaceMetrics(data).remaining,
     ][index] };
-    summary.getCell(4, column + 1).font = { name: 'Arial', size: 11, bold: true, color: { argb: palette.greenText } };
-    summary.getCell(4, column + 1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: palette.green } };
-    summary.getCell(4, column + 1).alignment = { horizontal: 'center', vertical: 'middle' };
+    summary.getCell(5, column + 1).font = { name: 'Arial', size: 11, bold: true, color: { argb: palette.greenText } };
+    summary.getCell(5, column + 1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: palette.green } };
+    summary.getCell(5, column + 1).alignment = { horizontal: 'center', vertical: 'middle' };
   }
-  summary.getRow(4).height = 26;
+  summary.getRow(4).height = 24;
+  summary.getRow(5).height = 30;
 
   summary.mergeCells(7, 1, 7, 5);
   summary.getCell(7, 1).value = 'REKAPITULASI PER KATEGORI';
