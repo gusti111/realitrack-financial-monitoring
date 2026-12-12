@@ -334,7 +334,7 @@ function App() {
 
   const notify = (message: string) => setToast(message);
 
-  const runDesktopUpdateCheck = async (showNotice = false): Promise<void> => {
+  const runDesktopUpdateCheck = async (showNotice = false, isActive: () => boolean = () => true, currentVersion = appVersion): Promise<void> => {
     if (!isTauri()) return;
     setDesktopUpdateStatus('checking');
     setDesktopUpdateProgress(null);
@@ -346,15 +346,19 @@ function App() {
       if (previous) await previous.close().catch(() => undefined);
 
       const update = await checkDesktopUpdater();
+      if (!isActive()) {
+        if (update) await update.close().catch(() => undefined);
+        return;
+      }
       desktopUpdateRef.current = update;
       setDesktopUpdate(update);
       if (update) {
         setDesktopUpdateStatus('available');
         setDesktopUpdateMessage(`Versi ${update.version} tersedia. Versi terpasang: ${update.currentVersion}.`);
-        if (showNotice) notify(`Pembaruan RealiTrack versi ${update.version} tersedia.`);
+        notify(`Pembaruan RealiTrack versi ${update.version} tersedia. Buka Pengaturan untuk memasangnya.`);
       } else {
         setDesktopUpdateStatus('current');
-        setDesktopUpdateMessage(`RealiTrack sudah menggunakan versi terbaru (${appVersion}).`);
+        setDesktopUpdateMessage(`RealiTrack sudah menggunakan versi terbaru (${currentVersion}).`);
         if (showNotice) notify('RealiTrack sudah menggunakan versi terbaru.');
       }
     } catch (error) {
@@ -408,9 +412,12 @@ function App() {
     if (!isTauri()) return;
     let active = true;
     void getVersion().then((version) => {
-      if (active) setAppVersion(version);
-    }).catch(() => undefined);
-    void runDesktopUpdateCheck(false);
+      if (!active) return;
+      setAppVersion(version);
+      void runDesktopUpdateCheck(false, () => active, version);
+    }).catch(() => {
+      if (active) void runDesktopUpdateCheck(false, () => active);
+    });
     return () => {
       active = false;
       const update = desktopUpdateRef.current;
