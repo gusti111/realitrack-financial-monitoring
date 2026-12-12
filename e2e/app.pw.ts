@@ -273,7 +273,7 @@ test('reopens the PWA offline, saves new activity data, and keeps workspaces iso
   await expect(page.getByRole('heading', { name: 'Ringkasan anggaran' })).toBeVisible();
 
   const offlineActivityName = 'Kegiatan disimpan tanpa internet';
-  await page.getByRole('button', { name: 'Daftar Kegiatan', exact: true }).click();
+  await page.getByRole('button', { name: 'Daftar Kegiatan' }).click();
   await page.getByRole('button', { name: 'Tambah kegiatan' }).click();
   await page.getByPlaceholder('Contoh: Penyusunan laporan kinerja').fill(offlineActivityName);
   await page.getByLabel(/Kode kegiatan/).fill('OFFLINE-2026-001');
@@ -286,7 +286,7 @@ test('reopens the PWA offline, saves new activity data, and keeps workspaces iso
 
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Ringkasan anggaran' })).toBeVisible();
-  await page.getByRole('button', { name: 'Daftar Kegiatan', exact: true }).click();
+  await page.getByRole('button', { name: 'Daftar Kegiatan' }).click();
   const firstDeviceHasActivity = await page.evaluate((name) => {
     const raw = localStorage.getItem('realitrack.workspace.v1');
     return raw ? JSON.parse(raw).activities.some((activity: { name: string }) => activity.name === name) : false;
