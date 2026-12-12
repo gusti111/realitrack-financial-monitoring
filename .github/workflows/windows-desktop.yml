@@ -1,9 +1,11 @@
 name: RealiTrack Windows Desktop
 
 on:
+  # Feature branches and PRs still get a Windows build for validation.
+  # Main is built only after the complete Quality Gate workflow succeeds.
   push:
-    branches:
-      - "**"
+    branches-ignore:
+      - main
     paths:
       - "src/**"
       - "public/**"
@@ -23,23 +25,39 @@ on:
       - "package.json"
       - "vite.config.ts"
       - ".github/workflows/windows-desktop.yml"
+  workflow_run:
+    workflows:
+      - RealiTrack Quality Gate
+    types:
+      - completed
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: realitrack-windows-${{ github.workflow }}-${{ github.ref }}
+  # All rolling builds from main share one queue so an older build cannot
+  # finish after a newer build and replace the latest installer.
+  group: realitrack-windows-${{ github.workflow }}-${{ github.event.workflow_run.head_branch || github.ref }}
   cancel-in-progress: true
 
 jobs:
   build-windows:
     name: Build RealiTrack Windows installer
+    if: >-
+      github.event_name != 'workflow_run' ||
+      (
+        github.event.workflow_run.conclusion == 'success' &&
+        github.event.workflow_run.head_branch == 'main' &&
+        github.event.workflow_run.event == 'push'
+      )
     runs-on: windows-latest
     timeout-minutes: 45
     steps:
-      - name: Checkout source
+      - name: Checkout the exact source revision
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -66,51 +84,54 @@ jobs:
       - name: Upload Windows installer
         uses: actions/upload-artifact@v4
         with:
-          name: realitrack-windows-installer-${{ github.sha }}
+          name: realitrack-windows-installer-${{ github.event.workflow_run.head_sha || github.sha }}
           path: release/RealiTrack-Setup.exe
           if-no-files-found: error
           retention-days: 14
 
   publish-release:
-    name: Publish Windows installer to GitHub Releases
+    name: Publish rolling Windows installer after web quality checks
     if: >-
-      github.event_name == 'push' &&
-      github.ref == 'refs/heads/main' &&
-      startsWith(github.event.head_commit.message, 'release:')
+      github.event_name == 'workflow_run' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.event == 'push'
     needs: build-windows
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - name: Checkout source
+      - name: Checkout the exact tested source revision
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
 
-      - name: Read application version
-        id: version
+      - name: Move the rolling desktop tag to the tested commit
         shell: bash
         run: |
-          version=$(node -p 'require("./package.json").version')
-          echo "version=$version" >> "$GITHUB_OUTPUT"
+          git tag -f desktop-latest "${{ github.event.workflow_run.head_sha }}"
+          git push origin refs/tags/desktop-latest --force
 
-      - name: Download Windows installer artifact
+      - name: Download installer built from that exact commit
         uses: actions/download-artifact@v4
         with:
-          name: realitrack-windows-installer-${{ github.sha }}
+          name: realitrack-windows-installer-${{ github.event.workflow_run.head_sha }}
           path: release
 
-      - name: Publish GitHub Release
+      - name: Publish or replace the rolling GitHub Release asset
         uses: softprops/action-gh-release@v3
         with:
-          tag_name: v${{ steps.version.outputs.version }}
-          name: RealiTrack v${{ steps.version.outputs.version }}
-          target_commitish: ${{ github.sha }}
-          make_latest: true
+          tag_name: desktop-latest
+          name: RealiTrack — Latest Windows Build
+          prerelease: true
+          make_latest: false
+          overwrite_files: true
           fail_on_unmatched_files: true
           files: release/RealiTrack-Setup.exe
           body: |
-            Windows desktop installer for RealiTrack v${{ steps.version.outputs.version }}.
+            This rolling installer is rebuilt automatically from the latest `main` commit after the RealiTrack Quality Gate succeeds.
 
-            - Includes the existing local-first RealiTrack application.
-            - Workspace data remains local to this Windows application profile.
-            - Use the JSON backup and import tools to move or preserve workspace data.
-            - A computer without the Microsoft WebView2 runtime may need internet access during installation.
+            Source commit: ${{ github.event.workflow_run.head_sha }}
+
+            The installer embeds the same React/TypeScript application source that passed the web application's quality checks. Workspace data remains local to the Windows application profile. Export a JSON backup before reinstalling or moving to another computer.
