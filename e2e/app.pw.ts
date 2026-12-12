@@ -106,6 +106,7 @@ test('provides a stable Windows installer download from settings', async ({ page
   const installerLink = page.getByRole('link', { name: 'Unduh installer Windows' });
   await expect(installerLink).toHaveAttribute('href', 'https://github.com/gusti111/realitrack-financial-monitoring/releases/download/desktop-latest/RealiTrack-Setup.exe');
   await expect(installerLink).toHaveAttribute('target', '_blank');
+  await expect(page.getByText('Pembaruan otomatis')).toHaveCount(0);
 });
 
 test('restores a validated JSON backup and reports the imported workspace', async ({ page }) => {
