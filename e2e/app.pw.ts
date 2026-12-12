@@ -292,7 +292,7 @@ test('reopens the PWA offline, saves new activity data, and keeps workspaces iso
     return raw ? JSON.parse(raw).activities.some((activity: { name: string }) => activity.name === name) : false;
   }, offlineActivityName);
   expect(firstDeviceHasActivity).toBe(true);
-  await expect(page.getByText(offlineActivityName, { exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Tabel kegiatan, dapat digulir' }).getByText(offlineActivityName, { exact: true })).toBeVisible();
 
   const secondContext = await browser.newContext();
   try {
