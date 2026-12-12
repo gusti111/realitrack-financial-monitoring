@@ -91,4 +91,4 @@ export interface WorkspaceData {
   logs?: ActivityLog[];
 }
 
-export type ViewKey = 'dashboard' | 'activities' | 'realization' | 'expenses' | 'purchases' | 'monthly' | 'reports' | 'logs' | 'settings';
+export type ViewKey = 'dashboard' | 'activities' | 'realization' | 'expenses' | 'purchases' | 'monthly' | 'reports' | 'guide' | 'logs' | 'settings';
