@@ -748,7 +748,11 @@ function App() {
       const workbookBytes = await buildMonthlyExcelWorkbook(activity, categories, monthIndex);
       const workbookBuffer = new ArrayBuffer(workbookBytes.byteLength);
       new Uint8Array(workbookBuffer).set(workbookBytes);
-      const codeWithoutYear = activity.code.replace(new RegExp('[-/]?' + activity.fiscalYear + '
+      const yearSuffix = String(activity.fiscalYear);
+      const codeWithoutYear = activity.code.endsWith('/' + yearSuffix) || activity.code.endsWith('-' + yearSuffix)
+        ? activity.code.slice(0, -(yearSuffix.length + 1))
+        : activity.code;
+      const activitySlug = codeWithoutYear.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
       const monthSlug = String(monthIndex + 1).padStart(2, '0');
       const fileName = 'realitrack-realisasi-' + activitySlug + '-' + activity.fiscalYear + '-' + monthSlug + '.xlsx';
       downloadFile(fileName, workbookBuffer, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
