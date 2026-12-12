@@ -1,8 +1,6 @@
 name: RealiTrack Windows Desktop
 
 on:
-  # Feature branches and PRs still get a Windows build for validation.
-  # Main is built only after the complete Quality Gate workflow succeeds.
   push:
     branches-ignore:
       - main
@@ -36,8 +34,6 @@ permissions:
   contents: read
 
 concurrency:
-  # All rolling builds from main share one queue so an older build cannot
-  # finish after a newer build and replace the latest installer.
   group: realitrack-windows-${{ github.workflow }}-${{ github.event.workflow_run.head_branch || github.ref }}
   cancel-in-progress: true
 
@@ -89,21 +85,25 @@ jobs:
             }
 
             $versionParts = $config.version.Split(".")
-            if ($versionParts.Length -lt 2) { throw "The base Tauri version must have at least major and minor parts." }
+            if ($versionParts.Length -lt 2) {
+              throw "The base Tauri version must have at least major and minor parts."
+            }
             $releaseVersion = "$($versionParts[0]).$($versionParts[1]).$($env:RELEASE_RUN_NUMBER)"
             $config.version = $releaseVersion
             $config.bundle.createUpdaterArtifacts = $true
 
             $cargoPath = "src-tauri/Cargo.toml"
             $cargoText = Get-Content -Raw $cargoPath
-            $versionLine = [regex]::new('(?m)^version\s*=\s*"[^"]+"\s*
+            $versionLine = [regex]::new('(?m)^version\s*=\s*"[^"]+"\s*$')
+            $cargoText = $versionLine.Replace($cargoText, ('version = "' + $releaseVersion + '"'), 1)
             [System.IO.File]::WriteAllText($cargoPath, $cargoText, [System.Text.UTF8Encoding]::new($false))
+
             "RELEASE_VERSION=$releaseVersion" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
             Write-Host "Preparing signed desktop release $releaseVersion"
           }
           else {
-            # PR, feature-branch and manual validation builds do not publish
-            # updates and therefore must not require access to the signing secret.
+            # PR, feature-branch and manual validation builds are unsigned.
+            # They do not need access to repository signing secrets.
             $config.bundle.createUpdaterArtifacts = $false
             Write-Host "Preparing an unsigned validation-only installer build."
           }
@@ -119,19 +119,21 @@ jobs:
 
       - name: Prepare installer and signed updater manifest
         shell: pwsh
-        env:
-          RELEASE_RUN_NUMBER: ${{ github.event.workflow_run.run_number || '0' }}
         run: |
           $nsisDirectory = "src-tauri/target/release/bundle/nsis"
           $installer = Get-ChildItem -Path $nsisDirectory -Filter "*-setup.exe" | Select-Object -First 1
-          if ($null -eq $installer) { throw "NSIS setup executable was not generated." }
+          if ($null -eq $installer) {
+            throw "NSIS setup executable was not generated."
+          }
 
           New-Item -ItemType Directory -Force -Path "release" | Out-Null
           Copy-Item -LiteralPath $installer.FullName -Destination "release/RealiTrack-Setup.exe"
 
           if ($env:GITHUB_EVENT_NAME -eq "workflow_run") {
             $updateBundle = Get-ChildItem -Path $nsisDirectory -Filter "*.nsis.zip" | Select-Object -First 1
-            if ($null -eq $updateBundle) { throw "Tauri did not generate the signed NSIS updater bundle." }
+            if ($null -eq $updateBundle) {
+              throw "Tauri did not generate the signed NSIS updater bundle."
+            }
 
             $signaturePath = "$($updateBundle.FullName).sig"
             if (-not (Test-Path -LiteralPath $signaturePath)) {
@@ -141,133 +143,9 @@ jobs:
             Copy-Item -LiteralPath $updateBundle.FullName -Destination "release/RealiTrack-Update.nsis.zip"
             Copy-Item -LiteralPath $signaturePath -Destination "release/RealiTrack-Update.nsis.zip.sig"
             $signature = [System.IO.File]::ReadAllText($signaturePath).Trim()
-            if ([string]::IsNullOrWhiteSpace($signature)) { throw "The updater signature file is empty." }
-
-            $manifest = [ordered]@{
-              version = $env:RELEASE_VERSION
-              notes = "Pembaruan RealiTrack otomatis versi $env:RELEASE_VERSION."
-              pub_date = [DateTime]::UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ")
-              platforms = [ordered]@{
-                "windows-x86_64" = [ordered]@{
-                  signature = $signature
-                  url = "https://github.com/gusti111/realitrack-financial-monitoring/releases/download/desktop-latest/RealiTrack-Update.nsis.zip"
-                }
-              }
+            if ([string]::IsNullOrWhiteSpace($signature)) {
+              throw "The updater signature file is empty."
             }
-            $manifestJson = $manifest | ConvertTo-Json -Depth 10
-            [System.IO.File]::WriteAllText("release/latest.json", $manifestJson, [System.Text.UTF8Encoding]::new($false))
-            Write-Host "Prepared latest.json and signed updater bundle for $env:RELEASE_VERSION"
-          }
-
-      - name: Upload Windows installer and updater artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: realitrack-windows-installer-${{ github.event.workflow_run.head_sha || github.sha }}
-          path: release/*
-          if-no-files-found: error
-          retention-days: 14
-
-  publish-release:
-    name: Publish rolling Windows installer and updater manifest
-    if: >-
-      github.event_name == 'workflow_run' &&
-      github.event.workflow_run.conclusion == 'success' &&
-      github.event.workflow_run.head_branch == 'main' &&
-      github.event.workflow_run.event == 'push'
-    needs: build-windows
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - name: Checkout the exact tested source revision
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.workflow_run.head_sha }}
-          fetch-depth: 0
-
-      - name: Download installer and signed updater artifacts from that exact commit
-        uses: actions/download-artifact@v4
-        with:
-          name: realitrack-windows-installer-${{ github.event.workflow_run.head_sha }}
-          path: release
-
-      - name: Publish or replace the rolling GitHub Release assets
-        uses: softprops/action-gh-release@v3
-        with:
-          tag_name: desktop-latest
-          name: RealiTrack — Latest Windows Build
-          prerelease: true
-          make_latest: false
-          overwrite_files: true
-          fail_on_unmatched_files: true
-          files: |
-            release/RealiTrack-Setup.exe
-            release/RealiTrack-Update.nsis.zip
-            release/RealiTrack-Update.nsis.zip.sig
-            release/latest.json
-          body: |
-            This rolling desktop release is rebuilt from the latest `main` commit after the RealiTrack Quality Gate succeeds.
-
-            Application version: 1.2.${{ github.event.workflow_run.run_number }}
-            Source commit: ${{ github.event.workflow_run.head_sha }}
-
-            Windows desktop users can check for and install signed updates from Pengaturan → Aplikasi Windows. The updater verifies every package against the public key embedded in the application. The standalone installer remains available as RealiTrack-Setup.exe.
-
-            Workspace data remains local to the Windows application profile. Export a JSON backup before reinstalling or moving to another computer.
-
-      # Move the tag only after every new installer/updater asset is safely published.
-      - name: Move the rolling desktop tag to the tested commit
-        shell: bash
-        run: |
-          git tag -f desktop-latest "${{ github.event.workflow_run.head_sha }}"
-          git push origin refs/tags/desktop-latest --force
-)
-            $cargoText = $versionLine.Replace($cargoText, "version = `"$releaseVersion`"", 1)
-            [System.IO.File]::WriteAllText($cargoPath, $cargoText, [System.Text.UTF8Encoding]::new($false))
-            "RELEASE_VERSION=$releaseVersion" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
-            Write-Host "Preparing signed desktop release $releaseVersion"
-          }
-          else {
-            # PR, feature-branch and manual validation builds do not publish
-            # updates and therefore must not require access to the signing secret.
-            $config.bundle.createUpdaterArtifacts = $false
-            Write-Host "Preparing an unsigned validation-only installer build."
-          }
-
-          $configJson = $config | ConvertTo-Json -Depth 100
-          [System.IO.File]::WriteAllText($configPath, $configJson, [System.Text.UTF8Encoding]::new($false))
-
-      - name: Build the Windows NSIS installer
-        run: npm run desktop:build
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-
-      - name: Prepare installer and signed updater manifest
-        shell: pwsh
-        env:
-          RELEASE_RUN_NUMBER: ${{ github.event.workflow_run.run_number || '0' }}
-        run: |
-          $nsisDirectory = "src-tauri/target/release/bundle/nsis"
-          $installer = Get-ChildItem -Path $nsisDirectory -Filter "*-setup.exe" | Select-Object -First 1
-          if ($null -eq $installer) { throw "NSIS setup executable was not generated." }
-
-          New-Item -ItemType Directory -Force -Path "release" | Out-Null
-          Copy-Item -LiteralPath $installer.FullName -Destination "release/RealiTrack-Setup.exe"
-
-          if ($env:GITHUB_EVENT_NAME -eq "workflow_run") {
-            $updateBundle = Get-ChildItem -Path $nsisDirectory -Filter "*.nsis.zip" | Select-Object -First 1
-            if ($null -eq $updateBundle) { throw "Tauri did not generate the signed NSIS updater bundle." }
-
-            $signaturePath = "$($updateBundle.FullName).sig"
-            if (-not (Test-Path -LiteralPath $signaturePath)) {
-              throw "The updater signature file is missing: $signaturePath"
-            }
-
-            Copy-Item -LiteralPath $updateBundle.FullName -Destination "release/RealiTrack-Update.nsis.zip"
-            Copy-Item -LiteralPath $signaturePath -Destination "release/RealiTrack-Update.nsis.zip.sig"
-            $signature = [System.IO.File]::ReadAllText($signaturePath).Trim()
-            if ([string]::IsNullOrWhiteSpace($signature)) { throw "The updater signature file is empty." }
 
             $manifest = [ordered]@{
               version = $env:RELEASE_VERSION
