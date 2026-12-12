@@ -240,12 +240,12 @@ function addInstructionSheet(workbook: Workbook): void {
     ['2. Data Kegiatan', 'Satu baris mewakili satu kegiatan. Jumlah komponen, pagu, realisasi, sisa, serapan, dan progres fisik dihitung otomatis.'],
     ['3. Rincian Anggaran', 'Periksa volume rencana, harga satuan, pagu komponen, realisasi pembelian, volume aktual, sisa pagu, dan progres fisik.'],
     ['4. Transaksi Pembelian', 'Lembar sumber transaksi utama pada salinan workbook. Untuk transaksi baru, isi kode kegiatan, tanggal, ID komponen, nama barang/jasa, jumlah, harga satuan, penyedia, dan bukti. Kategori, nama komponen, serta satuan ditarik dari komponen yang cocok dengan kode kegiatan.'],
-    ['5. Rincian per Kategori', 'Lembar rincian kategori menampilkan transaksi dari sumber Transaksi Pembelian. Perubahan transaksi pada lembar sumber harus tercermin di rincian.'],
+    ['5. Rincian per Kategori', 'Baris transaksi yang tersedia saat ekspor ditautkan ke Transaksi Pembelian. Jika menambah transaksi langsung di Excel, ekspor ulang dari aplikasi agar rincian transaksi baru terbentuk.'],
     ['6. Input Bulanan', 'Berisi realisasi manual dari workspace. Nilai ini hanya menjadi fallback saat tidak ada transaksi valid berjumlah lebih dari nol pada kategori dan bulan yang sama.'],
     ['7. Realisasi Bulanan', 'Rumus mengutamakan transaksi valid dengan jumlah lebih dari nol. Baris transaksi belum lengkap atau berjumlah nol tidak menonaktifkan realisasi manual.'],
-    ['8. Rincian Tidak Teralokasi', 'Menjelaskan transaksi lama yang belum tertaut serta realisasi manual kategori-bulan. Nilai ini tetap masuk total laporan, tetapi bukan realisasi komponen.'],
-    ['9. Database Bulanan', 'Matriks Januari–Desember untuk setiap kombinasi kegiatan dan kategori. Nilai bulanan terhubung ke Realisasi Bulanan dan baris terakhir menjumlahkan seluruh kegiatan.'],
-    ['10. Rekapitulasi 3-6-12 Bulan', 'Rekap per kegiatan dan kategori untuk Triwulan I–IV, Semester I–II, total tahunan, persentase serapan, dan sisa pagu.'],
+    ['8. Database Bulanan', 'Matriks Januari–Desember untuk setiap kombinasi kegiatan dan kategori. Nilai bulanan terhubung ke Realisasi Bulanan dan baris terakhir menjumlahkan seluruh kegiatan.'],
+    ['9. Rekapitulasi 3-6-12 Bulan', 'Rekap per kegiatan dan kategori untuk Triwulan I–IV, Semester I–II, total tahunan, persentase serapan, dan sisa pagu.'],
+    ['10. Rincian Tidak Teralokasi', 'Menjelaskan transaksi lama yang belum tertaut serta realisasi manual kategori-bulan. Nilai ini tetap masuk total laporan, tetapi bukan realisasi komponen.'],
     ['Warna kuning', 'Sel input yang dapat diisi atau disesuaikan pengguna.'],
     ['Warna biru muda', 'Sel rumus. Hindari menimpa rumus bila ingin perhitungan otomatis tetap berjalan.'],
     ['Warna hijau muda', 'Ringkasan atau hasil total.'],
@@ -296,7 +296,7 @@ export async function buildMonthlyExcelWorkbook(
   const purchases = (activity.purchaseRecords ?? [])
     .filter((purchase) => {
       const date = new Date(purchase.purchaseDate + 'T00:00:00');
-      return !Number.isNaN(date.getTime()) && date.getFullYear() === activity.fiscalYear && date.getMonth() === monthIndex;
+      return !Number.isNaN(date.getTime()) && date.getFullYear() === activity.fiscalYear && date.getMonth() === monthIndex && purchase.quantity > 0;
     })
     .sort((left, right) => left.purchaseDate.localeCompare(right.purchaseDate));
 
@@ -408,7 +408,7 @@ export async function buildMonthlyExcelWorkbook(
   );
   if (purchases.length > 0) {
     purchases.forEach((purchase) => {
-      const linkedItem = activity.items.find((item) => item.id === purchase.budgetItemId);
+      const linkedItem = activity.items.find((item) => item.id === purchase.budgetItemId && item.categoryId === purchase.categoryId);
       const rowNumber = transactionSheet.rowCount + 1;
       transactionSheet.addRow([
         excelDate(purchase.purchaseDate),
@@ -436,6 +436,63 @@ export async function buildMonthlyExcelWorkbook(
     transactionSheet.addRow(['Tidak ada transaksi pembelian pada bulan laporan yang dipilih.']);
     styleRows(transactionSheet, FIRST_DATA_ROW, FIRST_DATA_ROW, { wrapColumns: [1] });
   }
+
+  const sourceSheet = createDataSheet(
+    workbook,
+    'Sumber Tidak Tertaut',
+    'RINCIAN SUMBER REALISASI YANG BELUM TERTAUT — SNAPSHOT',
+    'Periode bulan terpilih. Manual fallback, nilai manual yang tersisih karena transaksi, serta transaksi lama yang belum tertaut ditampilkan terpisah.',
+    ['Kategori', 'Sumber', 'Tanggal', 'Detail', 'Jumlah', 'Satuan', 'Harga satuan (Rp)', 'Nilai dihitung (Rp)', 'Status perhitungan', 'Nilai manual sumber (Rp)'],
+    [26, 32, 15, 40, 12, 12, 20, 20, 34, 22],
+  );
+  const manualSource = activity.manualMonthlyRealization ?? activity.monthlyRealization;
+  const sourceRows: Array<Array<string | number | Date>> = [];
+  categorySummary.forEach((category) => {
+    const manualValue = Number(manualSource[category.categoryId]?.[monthIndex] ?? 0);
+    const monthPurchases = purchases.filter((purchase) => purchase.categoryId === category.categoryId);
+    const hasPurchase = monthPurchases.length > 0;
+    if (manualValue > 0) {
+      sourceRows.push([
+        category.name,
+        'Realisasi manual kategori-bulan',
+        '',
+        'Input Bulanan',
+        '',
+        '',
+        '',
+        hasPurchase ? 0 : manualValue,
+        hasPurchase ? 'Tidak dihitung — transaksi valid tersedia' : 'Dihitung sebagai fallback',
+        manualValue,
+      ]);
+    }
+  });
+  purchases.filter((purchase) => !activity.items.some((item) =>
+    item.id === purchase.budgetItemId && item.categoryId === purchase.categoryId,
+  )).forEach((purchase) => {
+    sourceRows.push([
+      categories.find((category) => category.id === purchase.categoryId)?.name ?? purchase.categoryId,
+      'Transaksi lama tanpa komponen valid',
+      excelDate(purchase.purchaseDate),
+      purchase.name,
+      purchase.quantity,
+      purchase.specification,
+      purchase.unitPrice,
+      purchaseAmount(purchase),
+      'Masuk realisasi kategori — perlu ditautkan',
+      '',
+    ]);
+  });
+  if (sourceRows.length > 0) {
+    sourceRows.forEach((row) => sourceSheet.addRow(row));
+    styleRows(sourceSheet, FIRST_DATA_ROW, sourceSheet.rowCount, {
+      currencyColumns: [7, 8, 10], numberColumns: [5], dateColumns: [3], wrapColumns: [1, 2, 4, 9],
+    });
+    addFilter(sourceSheet, 10, sourceSheet.rowCount);
+  } else {
+    sourceSheet.addRow(['Tidak ada sumber realisasi yang belum tertaut pada bulan laporan ini.']);
+    styleRows(sourceSheet, FIRST_DATA_ROW, FIRST_DATA_ROW, { wrapColumns: [1] });
+  }
+  sourceSheet.pageSetup = { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
 
   for (const sheet of workbook.worksheets) {
     sheet.properties.tabColor = { argb: sheet.name === 'Ringkasan Bulanan' ? palette.teal : palette.gold };
@@ -818,11 +875,19 @@ export async function buildExcelWorkbook(data: WorkspaceData): Promise<Uint8Arra
   for (let row = FIRST_DATA_ROW; row <= purchaseEnd; row += 1) {
     transactionSheet.getCell(row, 4).dataValidation = {
       type: 'list',
-      formulae: ["'Rincian Anggaran'!$F$" + itemStart + ":$F$" + itemEnd],
+      formulae: ['INDIRECT("'Rincian Anggaran'!$F$' + itemStart + ':$F$' + itemEnd + '")'],
       allowBlank: false,
       showErrorMessage: true,
       errorTitle: 'Komponen tidak valid',
       error: 'Pilih ID komponen yang tersedia di Rincian Anggaran dan pastikan kode kegiatan sesuai.',
+    };
+    transactionSheet.getCell(row, 1).dataValidation = {
+      type: 'list',
+      formulae: ['INDIRECT("'Data Kegiatan'!$A$' + FIRST_DATA_ROW + ':$A$' + Math.max(FIRST_DATA_ROW, FIRST_DATA_ROW + data.activities.length - 1) + '")'],
+      allowBlank: false,
+      showErrorMessage: true,
+      errorTitle: 'Kegiatan tidak valid',
+      error: 'Pilih kode kegiatan yang tersedia pada lembar Data Kegiatan.',
     };
     transactionSheet.getCell(row, 2).dataValidation = { type: 'date', operator: 'greaterThan', formulae: ['DATE(2000,1,1)'], allowBlank: true };
     transactionSheet.getCell(row, 8).dataValidation = { type: 'decimal', operator: 'greaterThan', formulae: [0], allowBlank: true };
