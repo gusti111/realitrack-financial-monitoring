@@ -1176,15 +1176,29 @@ function ExpensesView({ activity, categories, onAdd, onEdit, onDelete, onManageC
   onManageCategory: (category?: BudgetCategory) => void;
   onDeleteCategory: (id: string) => void;
 }) {
+  const [query, setQuery] = useState('');
+  const [page, setPage] = useState(0);
   const groups = categoryMetrics(activity, categories);
+  const normalizedQuery = query.trim().toLocaleLowerCase('id-ID');
+  const filteredItems = activity.items.filter((item) => {
+    const categoryName = categories.find((category) => category.id === item.categoryId)?.name ?? '';
+    return [item.name, item.categoryId, categoryName, item.unit, item.itemCode ?? '', item.specifications ?? '']
+      .some((value) => value.toLocaleLowerCase('id-ID').includes(normalizedQuery));
+  });
+  const pageSize = 20;
+  const pageCount = Math.max(1, Math.ceil(filteredItems.length / pageSize));
+  const currentPage = Math.min(page, pageCount - 1);
+  const visibleItems = filteredItems.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
   return <>
     <section className="detail-banner"><div><span className="detail-code">{activity.code} · {activity.fundingSource}</span><h2>{activity.name}</h2><p>{activity.unit} <span>•</span> Tahun anggaran {activity.fiscalYear}</p></div><div className="row-actions"><button className="button-secondary" onClick={() => onManageCategory()}><Tags size={15} /> Tambah kategori</button><button className="button-primary" onClick={onAdd}><Plus size={15} /> Tambah komponen</button></div></section>
     <section className="category-summary-grid">{groups.map((group) => <div className="category-summary-card" key={group.categoryId}><span>{group.name}</span><strong>{formatCompactCurrency(group.budget)}</strong><small>{formatPercent(group.rate)} terserap</small></div>)}</section>
     <section className="panel page-panel"><div className="panel-heading"><div><h3>Komponen anggaran</h3><p>Pagu dihitung dari volume rencana × harga satuan.</p></div><span className="subtle-chip">{activity.items.length} komponen</span></div>
+      <div className="table-tools"><label className="search-field"><Search size={15} /><input value={query} onChange={(event) => { setQuery(event.target.value); setPage(0); }} placeholder="Cari nama, kategori, kode, atau satuan..." aria-label="Cari komponen anggaran" /></label><span className="toolbar-meta">Menampilkan {filteredItems.length === 0 ? 0 : currentPage * pageSize + 1}–{Math.min((currentPage + 1) * pageSize, filteredItems.length)} dari {filteredItems.length} komponen</span></div>
       <div className="table-scroll" role="region" aria-label="Tabel komponen belanja" tabIndex={0}><table className="data-table"><thead><tr><th>Nama komponen</th><th>Kategori</th><th>Volume</th><th>Satuan</th><th>Harga satuan</th><th>Total pagu</th><th>Aksi</th></tr></thead><tbody>
-        {activity.items.map((item) => <tr key={item.id}><td><div className="table-primary">{item.name}</div></td><td>{categories.find((category) => category.id === item.categoryId)?.name ?? '—'}</td><td>{formatNumber(item.plannedVolume)}</td><td>{item.unit}</td><td>{formatCurrency(item.unitPrice)}</td><td className="strong-cell">{formatCurrency(itemBudget(item))}</td><td><div className="row-actions"><button className="icon-button table-action" aria-label={`Edit ${item.name}`} onClick={() => onEdit(item)}><Pencil size={15} /></button><button className="icon-button table-action danger-action" aria-label={`Hapus ${item.name}`} onClick={() => onDelete(item.id)}><Trash2 size={15} /></button></div></td></tr>)}
-        {activity.items.length === 0 && <tr><td colSpan={7} className="empty-cell">Belum ada komponen anggaran untuk kegiatan ini.</td></tr>}
+        {visibleItems.map((item) => <tr key={item.id}><td><div className="table-primary">{item.name}</div>{item.itemCode && <div className="table-secondary">{item.itemCode}</div>}</td><td>{categories.find((category) => category.id === item.categoryId)?.name ?? '—'}</td><td>{formatNumber(item.plannedVolume)}</td><td>{item.unit}</td><td>{formatCurrency(item.unitPrice)}</td><td className="strong-cell">{formatCurrency(itemBudget(item))}</td><td><div className="row-actions"><button className="icon-button table-action" aria-label={`Edit ${item.name}`} onClick={() => onEdit(item)}><Pencil size={15} /></button><button className="icon-button table-action danger-action" aria-label={`Hapus ${item.name}`} onClick={() => onDelete(item.id)}><Trash2 size={15} /></button></div></td></tr>)}
+        {visibleItems.length === 0 && <tr><td colSpan={7} className="empty-cell">{activity.items.length === 0 ? 'Belum ada komponen anggaran untuk kegiatan ini.' : 'Tidak ada komponen yang cocok dengan pencarian.'}</td></tr>}
       </tbody><tfoot><tr><td colSpan={5}>TOTAL PAGU KEGIATAN</td><td className="strong-cell">{formatCurrency(activityMetrics(activity, categories).budget)}</td><td /></tr></tfoot></table></div>
+      <div className="table-pagination"><span>Halaman {currentPage + 1} dari {pageCount}</span><div><button className="button-small" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>Sebelumnya</button><button className="button-small" disabled={currentPage >= pageCount - 1} onClick={() => setPage(currentPage + 1)}>Berikutnya</button></div></div>
     </section>
     <section className="panel page-panel"><div className="panel-heading"><div><h3>Kategori belanja</h3><p>Kategori yang masih dipakai tidak dapat dihapus sebelum item dan transaksinya dipindahkan.</p></div><span className="subtle-chip">{categories.length} kategori</span></div>
       <div className="category-summary-grid">{categories.map((category) => <article className="category-summary-card" key={category.id}><span>{category.short}</span><strong>{category.name}</strong><div className="row-actions"><button className="button-small" onClick={() => onManageCategory(category)}><Pencil size={12} /> Edit</button><button className="button-small" onClick={() => onDeleteCategory(category.id)}><Trash2 size={12} /> Hapus</button></div></article>)}</div>
@@ -1200,48 +1214,88 @@ function PurchasesView({ activity, categories, onAdd, onEdit, onDelete }: {
   onDelete: (id: string) => void;
 }) {
   const purchases = activity.purchaseRecords ?? [];
-  const total = purchases.reduce((sum, purchase) => sum + purchaseAmount(purchase), 0);
+  const [query, setQuery] = useState('');
+  const [page, setPage] = useState(0);
+  const normalizedQuery = query.trim().toLocaleLowerCase('id-ID');
+  const isLinked = (purchase: PurchaseRecord) => activity.items.some((item) =>
+    item.id === purchase.budgetItemId && item.categoryId === purchase.categoryId);
+  const currentYearPurchases = purchases.filter((purchase) => {
+    const date = new Date(purchase.purchaseDate + 'T00:00:00');
+    return !Number.isNaN(date.getTime()) && date.getFullYear() === activity.fiscalYear && purchase.quantity > 0;
+  });
+  const total = currentYearPurchases.reduce((sum, purchase) => sum + purchaseAmount(purchase), 0);
+  const unlinkedPurchases = purchases.filter((purchase) => !isLinked(purchase));
+  const filteredPurchases = purchases.slice().sort((a, b) => b.purchaseDate.localeCompare(a.purchaseDate)).filter((purchase) => {
+    const linkedItem = activity.items.find((item) => item.id === purchase.budgetItemId && item.categoryId === purchase.categoryId);
+    const categoryName = categories.find((category) => category.id === purchase.categoryId)?.name ?? '';
+    return [purchase.name, purchase.supplier, purchase.reference, purchase.notes, categoryName, linkedItem?.name ?? '']
+      .some((value) => value.toLocaleLowerCase('id-ID').includes(normalizedQuery));
+  });
+  const pageSize = 20;
+  const pageCount = Math.max(1, Math.ceil(filteredPurchases.length / pageSize));
+  const currentPage = Math.min(page, pageCount - 1);
+  const visiblePurchases = filteredPurchases.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
   return <>
-    <section className="detail-banner"><div><span className="detail-code">{activity.code} · {activity.fiscalYear}</span><h2>{activity.name}</h2><p>Setiap transaksi dapat ditautkan ke komponen anggaran untuk memperbarui realisasi fisik dan keuangan.</p></div><button className="button-primary" onClick={onAdd}><Plus size={15} /> Catat pembelian</button></section>
-    <section className="metric-grid metric-grid-three"><MetricCard label="Jumlah transaksi" value={formatNumber(purchases.length)} note="Pembelian tercatat" icon={ShoppingCart} tone="blue" /><MetricCard label="Total pembelian" value={formatCompactCurrency(total)} note="Akumulasi seluruh transaksi" icon={CircleDollarSign} tone="green" /><MetricCard label="Belum ditautkan" value={formatNumber(purchases.filter((purchase) => !purchase.budgetItemId).length)} note="Transaksi perlu dikaitkan" icon={ClipboardList} tone="amber" /></section>
-    <section className="panel page-panel"><div className="panel-heading"><div><h3>Daftar transaksi pembelian</h3><p>Total transaksi dihitung otomatis: jumlah × harga beli satuan.</p></div><span className="subtle-chip">{purchases.length} transaksi</span></div>
+    <section className="detail-banner"><div><span className="detail-code">{activity.code} · {activity.fiscalYear}</span><h2>{activity.name}</h2><p>Transaksi baru harus ditautkan ke komponen anggaran. Transaksi lama yang belum tertaut tetap disimpan dan ditandai agar dapat diperbaiki.</p></div><button className="button-primary" onClick={onAdd}><Plus size={15} /> Catat pembelian</button></section>
+    <section className="metric-grid metric-grid-three"><MetricCard label="Jumlah transaksi" value={formatNumber(purchases.length)} note="Semua catatan transaksi" icon={ShoppingCart} tone="blue" /><MetricCard label="Total pembelian tahun ini" value={formatCompactCurrency(total)} note={`Jumlah valid pada ${activity.fiscalYear}`} icon={CircleDollarSign} tone="green" /><MetricCard label="Perlu ditautkan" value={formatNumber(unlinkedPurchases.length)} note="Tautkan ke komponen anggaran" icon={ClipboardList} tone="amber" /></section>
+    <section className="panel page-panel"><div className="panel-heading"><div><h3>Daftar transaksi pembelian</h3><p>Total realisasi memakai transaksi tahun anggaran dengan jumlah lebih dari nol: jumlah × harga beli satuan.</p></div><span className="subtle-chip">{purchases.length} transaksi</span></div>
+      <div className="table-tools"><label className="search-field"><Search size={15} /><input value={query} onChange={(event) => { setQuery(event.target.value); setPage(0); }} placeholder="Cari barang, penyedia, bukti, kategori..." aria-label="Cari transaksi pembelian" /></label><span className="toolbar-meta">Menampilkan {filteredPurchases.length === 0 ? 0 : currentPage * pageSize + 1}–{Math.min((currentPage + 1) * pageSize, filteredPurchases.length)} dari {filteredPurchases.length} transaksi</span></div>
       <div className="table-scroll"><table className="data-table"><thead><tr><th>Tanggal</th><th>Barang / satuan</th><th>Kategori</th><th>Komponen tertaut</th><th>Jumlah</th><th>Harga satuan</th><th>Total</th><th>Penyedia / bukti</th><th>Aksi</th></tr></thead><tbody>
-        {purchases.slice().sort((a, b) => b.purchaseDate.localeCompare(a.purchaseDate)).map((purchase) => {
-          const linkedItem = activity.items.find((item) => item.id === purchase.budgetItemId);
-          return <tr key={purchase.id}><td>{purchase.purchaseDate}</td><td><div className="table-primary">{purchase.name}</div><div className="table-secondary">{linkedItem?.unit ?? purchase.specification ?? '—'}</div></td><td>{categories.find((category) => category.id === purchase.categoryId)?.name ?? '—'}</td><td>{linkedItem?.name ?? <span className="status-badge status-draf">Belum ditautkan</span>}</td><td>{formatNumber(purchase.quantity)} {linkedItem?.unit ?? purchase.specification}</td><td>{formatCurrency(purchase.unitPrice)}</td><td className="strong-cell">{formatCurrency(purchaseAmount(purchase))}</td><td>{purchase.supplier || '—'}<div className="table-secondary">{purchase.reference || ''}</div></td><td><div className="row-actions"><button className="icon-button table-action" aria-label="Edit transaksi" onClick={() => onEdit(purchase)}><Pencil size={14} /></button><button className="icon-button table-action danger-action" aria-label="Hapus transaksi" onClick={() => onDelete(purchase.id)}><Trash2 size={14} /></button></div></td></tr>;
+        {visiblePurchases.map((purchase) => {
+          const linkedItem = activity.items.find((item) => item.id === purchase.budgetItemId && item.categoryId === purchase.categoryId);
+          const validDate = new Date(purchase.purchaseDate + 'T00:00:00');
+          const wrongYear = Number.isNaN(validDate.getTime()) || validDate.getFullYear() !== activity.fiscalYear;
+          return <tr key={purchase.id}><td>{purchase.purchaseDate}{wrongYear && <div className="table-secondary">Di luar tahun anggaran</div>}</td><td><div className="table-primary">{purchase.name}</div><div className="table-secondary">{linkedItem?.unit ?? purchase.specification ?? '—'}</div></td><td>{categories.find((category) => category.id === purchase.categoryId)?.name ?? '—'}</td><td>{linkedItem?.name ?? <span className="status-badge status-draf">Belum tertaut / tidak cocok</span>}</td><td>{formatNumber(purchase.quantity)} {linkedItem?.unit ?? purchase.specification}</td><td>{formatCurrency(purchase.unitPrice)}</td><td className="strong-cell">{formatCurrency(purchaseAmount(purchase))}</td><td>{purchase.supplier || '—'}<div className="table-secondary">{purchase.reference || ''}</div></td><td><div className="row-actions"><button className="icon-button table-action" aria-label="Edit transaksi" onClick={() => onEdit(purchase)}><Pencil size={14} /></button><button className="icon-button table-action danger-action" aria-label="Hapus transaksi" onClick={() => onDelete(purchase.id)}><Trash2 size={14} /></button></div></td></tr>;
         })}
-        {purchases.length === 0 && <tr><td colSpan={9} className="empty-cell">Belum ada transaksi. Catat pembelian agar realisasi fisik dan keuangan dapat dihitung dari bukti transaksi.</td></tr>}
+        {visiblePurchases.length === 0 && <tr><td colSpan={9} className="empty-cell">{purchases.length === 0 ? 'Belum ada transaksi. Catat pembelian agar realisasi dihitung dari transaksi yang ditautkan.' : 'Tidak ada transaksi yang cocok dengan pencarian.'}</td></tr>}
       </tbody></table></div>
+      <div className="table-pagination"><span>Halaman {currentPage + 1} dari {pageCount}</span><div><button className="button-small" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>Sebelumnya</button><button className="button-small" disabled={currentPage >= pageCount - 1} onClick={() => setPage(currentPage + 1)}>Berikutnya</button></div></div>
     </section>
   </>;
 }
 
 function ActivityLogView({ logs }: { logs: ActivityLog[] }) {
-  return <section className="panel page-panel"><div className="panel-heading"><div><h3>Audit trail workspace</h3><p>Perubahan data tercatat dengan waktu dan pengguna yang sedang masuk.</p></div><span className="subtle-chip">{logs.length} catatan</span></div>
+  const [query, setQuery] = useState('');
+  const [page, setPage] = useState(0);
+  const normalizedQuery = query.trim().toLocaleLowerCase('id-ID');
+  const filteredLogs = logs.slice().sort((a, b) => b.occurredAt.localeCompare(a.occurredAt)).filter((log) =>
+    [log.actor, log.action, log.summary, log.activityId ?? '']
+      .some((value) => value.toLocaleLowerCase('id-ID').includes(normalizedQuery)));
+  const pageSize = 25;
+  const pageCount = Math.max(1, Math.ceil(filteredLogs.length / pageSize));
+  const currentPage = Math.min(page, pageCount - 1);
+  const visibleLogs = filteredLogs.slice(currentPage * pageSize, (currentPage + 1) * pageSize);
+  return <section className="panel page-panel"><div className="panel-heading"><div><h3>Riwayat aktivitas workspace</h3><p>Catatan lokal untuk membantu penelusuran perubahan. Ini bukan audit log immutable atau catatan keamanan yang tidak dapat diubah.</p></div><span className="subtle-chip">{logs.length} catatan</span></div>
+    <div className="table-tools"><label className="search-field"><Search size={15} /><input value={query} onChange={(event) => { setQuery(event.target.value); setPage(0); }} placeholder="Cari pengguna, aksi, ringkasan, ID kegiatan..." aria-label="Cari riwayat aktivitas" /></label><span className="toolbar-meta">Menampilkan {filteredLogs.length === 0 ? 0 : currentPage * pageSize + 1}–{Math.min((currentPage + 1) * pageSize, filteredLogs.length)} dari {filteredLogs.length} catatan</span></div>
     <div className="table-scroll"><table className="data-table"><thead><tr><th>Waktu</th><th>Pengguna</th><th>Aksi</th><th>Ringkasan</th><th>ID kegiatan</th></tr></thead><tbody>
-      {logs.map((log) => <tr key={log.id}><td>{new Date(log.occurredAt).toLocaleString('id-ID')}</td><td>{log.actor}</td><td>{log.action}</td><td>{log.summary}</td><td>{log.activityId ?? '—'}</td></tr>)}
-      {logs.length === 0 && <tr><td colSpan={5} className="empty-cell">Belum ada riwayat perubahan pada workspace ini.</td></tr>}
+      {visibleLogs.map((log) => <tr key={log.id}><td>{new Date(log.occurredAt).toLocaleString('id-ID')}</td><td>{log.actor}</td><td>{log.action}</td><td>{log.summary}</td><td>{log.activityId ?? '—'}</td></tr>)}
+      {visibleLogs.length === 0 && <tr><td colSpan={5} className="empty-cell">{logs.length === 0 ? 'Belum ada riwayat perubahan pada workspace ini.' : 'Tidak ada catatan yang cocok dengan pencarian.'}</td></tr>}
     </tbody></table></div>
+    <div className="table-pagination"><span>Halaman {currentPage + 1} dari {pageCount}</span><div><button className="button-small" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>Sebelumnya</button><button className="button-small" disabled={currentPage >= pageCount - 1} onClick={() => setPage(currentPage + 1)}>Berikutnya</button></div></div>
   </section>;
 }
 
 function MonthlyView({ activity, categories: categoryOptions, onChange, onExport }: { activity: Activity; categories: BudgetCategory[]; onChange: (categoryId: CategoryId, monthIndex: number, value: string) => void; onExport: (monthIndex: number) => void }) {
   const [selectedMonth, setSelectedMonth] = useState(() => new Date().getMonth());
   const categories = categoryMetrics(activity, categoryOptions);
+  const metrics = activityMetrics(activity, categoryOptions);
   const monthTotals = Array.from({ length: 12 }, (_, month) => categories.reduce((total, category) => total + (category.monthly[month] ?? 0), 0));
   const grandTotal = monthTotals.reduce((total, amount) => total + amount, 0);
   const selectedMonthTotal = monthTotals[selectedMonth] ?? 0;
-  const purchaseMonthCount = (activity.purchaseRecords ?? []).length;
+  const validYearPurchases = (activity.purchaseRecords ?? []).filter((purchase) => {
+    const date = new Date(purchase.purchaseDate + 'T00:00:00');
+    return !Number.isNaN(date.getTime()) && date.getFullYear() === activity.fiscalYear && purchase.quantity > 0;
+  });
   return <>
     <section className="detail-banner detail-banner-compact"><div><span className="detail-code">{activity.code}</span><h2>{activity.name}</h2><p>Periode pencatatan tahun {activity.fiscalYear}</p></div><span className="subtle-chip"><CalendarDays size={14} /> 12 periode</span></section>
-    <section className="panel page-panel"><div className="panel-heading"><div><h3>Realisasi keuangan per bulan</h3><p>Nilai transaksi pembelian otomatis mengisi bulan yang sama. Pilih bulan laporan untuk mengunduh rekap XLSX khusus periode tersebut.</p><span className="subtle-chip monthly-total-chip">Realisasi {formatMonth(selectedMonth)}: {formatCompactCurrency(selectedMonthTotal)} · Total tahun: {formatCompactCurrency(grandTotal)}</span></div><div className="monthly-report-toolbar"><label className="activity-select-wrap monthly-month-select"><CalendarDays size={15} /><select aria-label="Pilih bulan laporan" value={selectedMonth} onChange={(event) => setSelectedMonth(Number(event.target.value))}>{Array.from({ length: 12 }, (_, index) => <option key={index} value={index}>{formatMonth(index)}</option>)}</select><ChevronDown size={14} /></label><button className="button-primary" onClick={() => onExport(selectedMonth)}><FileSpreadsheet size={15} /> Ekspor XLSX bulanan</button></div></div>
+    <section className="panel page-panel"><div className="panel-heading"><div><h3>Realisasi keuangan per bulan</h3><p>Nilai transaksi valid mengisi bulan terkait. Realisasi manual dipakai sebagai fallback saat kategori-bulan belum memiliki transaksi yang sah. Ekspor XLSX bulanan menghasilkan snapshot.</p><span className="subtle-chip monthly-total-chip">Realisasi {formatMonth(selectedMonth)}: {formatCompactCurrency(selectedMonthTotal)} · Total tahun: {formatCompactCurrency(grandTotal)}</span><div className="monthly-source-status"><span>Manual fallback: {formatCompactCurrency(metrics.manualRealized)}</span><span>Transaksi belum tertaut: {formatCompactCurrency(metrics.unlinkedPurchaseRealized)}</span><span>Manual tidak dihitung karena transaksi tersedia: {formatCompactCurrency(metrics.suppressedManualRealized)}</span></div></div><div className="monthly-report-toolbar"><label className="activity-select-wrap monthly-month-select"><CalendarDays size={15} /><select aria-label="Pilih bulan laporan" value={selectedMonth} onChange={(event) => setSelectedMonth(Number(event.target.value))}>{Array.from({ length: 12 }, (_, index) => <option key={index} value={index}>{formatMonth(index)}</option>)}</select><ChevronDown size={14} /></label><button className="button-primary" onClick={() => onExport(selectedMonth)}><FileSpreadsheet size={15} /> Ekspor XLSX bulanan</button></div></div>
       <div className="table-scroll monthly-table-scroll"><table className="data-table monthly-table"><thead><tr><th>Kategori belanja</th>{Array.from({ length: 12 }, (_, index) => <th key={index}>{formatMonth(index, true)}</th>)}<th>Total</th></tr></thead><tbody>
         {categories.map((category) => <tr key={category.categoryId}><td><div className="table-primary">{category.name}</div></td>{category.monthly.map((amount, index) => {
-          const tracked = (activity.purchaseRecords ?? []).some((purchase) => purchase.categoryId === category.categoryId && new Date(`${purchase.purchaseDate}T00:00:00`).getMonth() === index);
-          return <td key={index}><input className="month-input" type="number" min="0" max={Number.MAX_SAFE_INTEGER} step="1" value={amount || ''} aria-label={`${category.name}, ${formatMonth(index)}`} placeholder="0" disabled={tracked} title={tracked ? 'Dihitung otomatis dari transaksi pembelian pada bulan ini.' : 'Input manual'} onChange={(event) => onChange(category.categoryId, index, event.target.value)} /></td>;
+          const tracked = validYearPurchases.some((purchase) => purchase.categoryId === category.categoryId && new Date(purchase.purchaseDate + 'T00:00:00').getMonth() === index);
+          return <td key={index}><input className="month-input" type="number" min="0" max={Number.MAX_SAFE_INTEGER} step="1" value={amount || ''} aria-label={`${category.name}, ${formatMonth(index)}`} placeholder="0" disabled={tracked} title={tracked ? 'Dihitung otomatis dari transaksi valid pada tahun anggaran ini.' : 'Input manual sebagai fallback'} onChange={(event) => onChange(category.categoryId, index, event.target.value)} /></td>;
         })}<td className="strong-cell">{formatCompactCurrency(category.realized)}</td></tr>)}
         <tr className="table-total-row"><td>TOTAL PER BULAN</td>{monthTotals.map((amount, index) => <td key={index}>{formatCompactCurrency(amount)}</td>)}<td>{formatCompactCurrency(grandTotal)}</td></tr>
-      </tbody></table></div><div className="table-note"><span className="note-dot" /> {purchaseMonthCount > 0 ? 'Sel yang memiliki transaksi pembelian dikunci agar realisasi tidak dihitung dua kali. Nilai pada bulan lain tetap dapat diisi manual.' : 'Masukkan nilai realisasi bulanan secara manual atau mulai gunakan menu Transaksi Pembelian.'}</div>
+      </tbody></table></div><div className="table-note"><span className="note-dot" /> {validYearPurchases.length > 0 ? 'Input manual dikunci hanya pada kategori-bulan yang memiliki transaksi valid (jumlah lebih dari nol) di tahun anggaran aktif. Transaksi lama yang salah tahun atau berjumlah nol tidak mengunci input.' : 'Belum ada transaksi valid pada tahun anggaran aktif. Realisasi dapat diisi manual atau dicatat melalui menu Transaksi Pembelian.'}</div>
     </section>
   </>;
 }
