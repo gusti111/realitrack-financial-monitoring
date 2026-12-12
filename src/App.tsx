@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { isTauri } from '@tauri-apps/api/core';
 import { openUrl } from '@tauri-apps/plugin-opener';
+import { getVersion } from '@tauri-apps/api/app';
+import { check as checkDesktopUpdater, type Update as DesktopUpdate } from '@tauri-apps/plugin-updater';
 import {
   Activity as ActivityIcon,
   ArrowDownRight,
@@ -92,6 +94,12 @@ const defaultMonthly = (categories: readonly BudgetCategory[] = CATEGORY_OPTIONS
 
 function App() {
   const [data, setData] = useState<WorkspaceData>(() => loadWorkspace());
+  const [appVersion, setAppVersion] = useState('1.2.1');
+  const [desktopUpdate, setDesktopUpdate] = useState<DesktopUpdate | null>(null);
+  const desktopUpdateRef = useRef<DesktopUpdate | null>(null);
+  const [desktopUpdateStatus, setDesktopUpdateStatus] = useState<'idle' | 'checking' | 'current' | 'available' | 'installing' | 'error'>('idle');
+  const [desktopUpdateMessage, setDesktopUpdateMessage] = useState('Pembaruan akan diperiksa otomatis saat aplikasi Windows dibuka.');
+  const [desktopUpdateProgress, setDesktopUpdateProgress] = useState<number | null>(null);
   const guideDemoData = useMemo(() => freshDemoWorkspace(), []);
   const [recoveryBackup, setRecoveryBackup] = useState<string | null>(() => readWorkspaceRecovery());
   const [recoveryExported, setRecoveryExported] = useState(false);
@@ -325,6 +333,91 @@ function App() {
   const selectedMetrics = selectedActivity ? activityMetrics(selectedActivity, categories) : null;
 
   const notify = (message: string) => setToast(message);
+
+  const runDesktopUpdateCheck = async (showNotice = false): Promise<void> => {
+    if (!isTauri()) return;
+    setDesktopUpdateStatus('checking');
+    setDesktopUpdateProgress(null);
+    setDesktopUpdateMessage('Memeriksa versi terbaru RealiTrack...');
+    try {
+      const previous = desktopUpdateRef.current;
+      desktopUpdateRef.current = null;
+      setDesktopUpdate(null);
+      if (previous) await previous.close().catch(() => undefined);
+
+      const update = await checkDesktopUpdater();
+      desktopUpdateRef.current = update;
+      setDesktopUpdate(update);
+      if (update) {
+        setDesktopUpdateStatus('available');
+        setDesktopUpdateMessage(`Versi ${update.version} tersedia. Versi terpasang: ${update.currentVersion}.`);
+        if (showNotice) notify(`Pembaruan RealiTrack versi ${update.version} tersedia.`);
+      } else {
+        setDesktopUpdateStatus('current');
+        setDesktopUpdateMessage(`RealiTrack sudah menggunakan versi terbaru (${appVersion}).`);
+        if (showNotice) notify('RealiTrack sudah menggunakan versi terbaru.');
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Pemeriksaan pembaruan tidak berhasil.';
+      setDesktopUpdateStatus('error');
+      setDesktopUpdateMessage(`Pembaruan belum dapat diperiksa. ${message}`);
+      if (showNotice) notify('Pemeriksaan pembaruan gagal. Periksa koneksi internet, lalu coba lagi.');
+    }
+  };
+
+  const installDesktopUpdate = async (): Promise<void> => {
+    const update = desktopUpdateRef.current;
+    if (!update || desktopUpdateStatus !== 'available') return;
+    setDesktopUpdateStatus('installing');
+    setDesktopUpdateProgress(0);
+    setDesktopUpdateMessage(`Mengunduh pembaruan RealiTrack versi ${update.version}...`);
+    let downloaded = 0;
+    let contentLength = 0;
+    try {
+      await update.downloadAndInstall((event) => {
+        if (event.event === 'Started') {
+          contentLength = event.data.contentLength ?? 0;
+          setDesktopUpdateProgress(0);
+        } else if (event.event === 'Progress') {
+          downloaded += event.data.chunkLength;
+          setDesktopUpdateProgress(contentLength > 0 ? Math.min(100, Math.round((downloaded / contentLength) * 100)) : null);
+          setDesktopUpdateMessage(contentLength > 0
+            ? `Mengunduh pembaruan... ${Math.min(100, Math.round((downloaded / contentLength) * 100))}%`
+            : 'Mengunduh paket pembaruan RealiTrack...');
+        } else if (event.event === 'Finished') {
+          setDesktopUpdateProgress(100);
+          setDesktopUpdateMessage('Unduhan selesai. Menjalankan pemasang pembaruan...');
+        }
+      });
+      desktopUpdateRef.current = null;
+      setDesktopUpdate(null);
+      setDesktopUpdateStatus('current');
+      setDesktopUpdateMessage('Pembaruan berhasil diserahkan ke pemasang Windows. Aplikasi akan ditutup untuk menyelesaikan proses.');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'Pemasangan pembaruan tidak berhasil.';
+      setDesktopUpdateStatus('error');
+      setDesktopUpdateMessage(`Pembaruan gagal dipasang. ${message}`);
+      notify('Pembaruan tidak berhasil dipasang. Aplikasi tetap dapat digunakan.');
+      await update.close().catch(() => undefined);
+      desktopUpdateRef.current = null;
+      setDesktopUpdate(null);
+    }
+  };
+
+  useEffect(() => {
+    if (!isTauri()) return;
+    let active = true;
+    void getVersion().then((version) => {
+      if (active) setAppVersion(version);
+    }).catch(() => undefined);
+    void runDesktopUpdateCheck(false);
+    return () => {
+      active = false;
+      const update = desktopUpdateRef.current;
+      desktopUpdateRef.current = null;
+      if (update) void update.close().catch(() => undefined);
+    };
+  }, []);
   const recordLog = (action: string, summary: string, activityId?: string) => {
     const log: ActivityLog = {
       id: createId('log'),
@@ -911,7 +1004,7 @@ function App() {
           {data.activities.length === 0 && view !== 'settings' && view !== 'guide' && (
             <EmptyState onCreate={() => openModal({ type: 'activity' })} />
           )}
-          <footer className="page-footer"><span>RealiTrack <b>v1.2.1</b></span><span>{cloudEnabled ? `Cloud workspace · ${syncStatus === 'saved' ? 'Perubahan tersimpan' : syncStatus === 'saving' ? 'Menyimpan perubahan' : syncStatus === 'error' ? 'Perlu pemeriksaan sinkronisasi' : 'Memuat data'}` : `Local workspace · ${recoveryBackup !== null ? 'Pemulihan diperlukan; penyimpanan dijeda' : localSaveStatus === 'error' ? 'Perubahan belum tersimpan' : 'Tersimpan di perangkat ini'}`}</span></footer>
+          <footer className="page-footer"><span>RealiTrack <b>v{appVersion}</b></span><span>{cloudEnabled ? `Cloud workspace · ${syncStatus === 'saved' ? 'Perubahan tersimpan' : syncStatus === 'saving' ? 'Menyimpan perubahan' : syncStatus === 'error' ? 'Perlu pemeriksaan sinkronisasi' : 'Memuat data'}` : `Local workspace · ${recoveryBackup !== null ? 'Pemulihan diperlukan; penyimpanan dijeda' : localSaveStatus === 'error' ? 'Perubahan belum tersimpan' : 'Tersimpan di perangkat ini'}`}</span></footer>
         </div>
       </main>
 
@@ -1139,7 +1232,7 @@ function ReportsView({ activity, categories: categoryOptions }: { activity: Acti
   </>;
 }
 
-function SettingsView({ activityCount, itemCount, darkMode, onTheme, onExportJson, onExportCsv, onExportExcel, onImport, onReset, storageMode, syncStatus }: { activityCount: number; itemCount: number; darkMode: boolean; onTheme: () => void; onExportJson: () => void; onExportCsv: () => void; onExportExcel: () => void | Promise<void>; onImport: () => void; onReset: () => void; storageMode: string; syncStatus: 'local' | 'loading' | 'saving' | 'saved' | 'error' }) {
+function SettingsView({ activityCount, itemCount, darkMode, onTheme, onExportJson, onExportCsv, onExportExcel, desktopUpdateStatus, desktopUpdateMessage, desktopUpdateProgress, onCheckDesktopUpdate, onInstallDesktopUpdate, desktopUpdateVersion, appVersion, onImport, onReset, storageMode, syncStatus }: { activityCount: number; itemCount: number; darkMode: boolean; onTheme: () => void; onExportJson: () => void; onExportCsv: () => void; onExportExcel: () => void | Promise<void>; desktopUpdateStatus: 'idle' | 'checking' | 'current' | 'available' | 'installing' | 'error'; desktopUpdateMessage: string; desktopUpdateProgress: number | null; onCheckDesktopUpdate: () => void; onInstallDesktopUpdate: () => void; desktopUpdateVersion: string | null; appVersion: string; onImport: () => void; onReset: () => void; storageMode: string; syncStatus: 'local' | 'loading' | 'saving' | 'saved' | 'error' }) {
   return <div className="settings-layout">
     <section className="panel settings-panel"><div className="settings-section-head"><div><h3>Aplikasi Windows</h3><p>Pasang RealiTrack sebagai aplikasi desktop yang dapat dibuka tanpa browser.</p></div><div className="settings-icon"><Download size={18} /></div></div>
       <div className="settings-row"><div><strong>Installer RealiTrack (.exe)</strong><span>Unduh installer Windows yang dibangun ulang dari web app terbaru setelah pemeriksaan GitHub Actions berhasil. Koneksi internet diperlukan untuk mengunduh file.</span></div><a
@@ -1155,6 +1248,16 @@ function SettingsView({ activityCount, itemCount, darkMode, onTheme, onExportJso
         >
           <Download size={15} /> Unduh installer Windows
         </a></div>
+      {isTauri() && <div className="settings-row desktop-updater-row">
+        <div className="desktop-updater-copy">
+          <strong>Pembaruan otomatis</strong>
+          <span>{desktopUpdateMessage}</span>
+          {desktopUpdateProgress !== null && desktopUpdateStatus === 'installing' && <span className="desktop-update-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={desktopUpdateProgress}><i style={{ width: `${desktopUpdateProgress}%` }} /></span>}
+        </div>
+        {desktopUpdateStatus === 'available'
+          ? <button className="button-primary" onClick={onInstallDesktopUpdate}><Download size={15} /> Pasang versi {desktopUpdateVersion}</button>
+          : <button className="button-secondary" onClick={onCheckDesktopUpdate} disabled={desktopUpdateStatus === 'checking' || desktopUpdateStatus === 'installing'}>{desktopUpdateStatus === 'checking' ? 'Memeriksa...' : desktopUpdateStatus === 'installing' ? 'Memasang...' : desktopUpdateStatus === 'error' ? 'Coba lagi' : 'Periksa Pembaruan'}</button>}
+      </div>}
     </section>
     <section className="panel settings-panel"><div className="settings-section-head"><div><h3>Preferensi tampilan</h3><p>Sesuaikan tampilan workspace.</p></div><div className="settings-icon"><Sun size={18} /></div></div>
       <div className="settings-row"><div><strong>Tema aplikasi</strong><span>Pilih tampilan terang atau gelap.</span></div><button className="button-secondary" onClick={onTheme}>{darkMode ? <Sun size={15} /> : <Moon size={15} />}{darkMode ? 'Mode terang' : 'Mode gelap'}</button></div>
