@@ -387,7 +387,7 @@ export async function buildExcelWorkbook(data: WorkspaceData): Promise<Uint8Arra
   const simulationWorkspace = data.logs?.some((log) => log.actor === 'Operator Simulasi' && log.summary.includes('[DATA SIMULASI]')) ?? false;
   const summary = workbook.addWorksheet('Ringkasan');
   addInstructionSheet(workbook);
-  summary.properties.tabColor = palette.teal;
+  summary.properties.tabColor = { argb: palette.teal };
   summary.columns = [{ width: 28 }, { width: 20 }, { width: 17 }, { width: 18 }, { width: 18 }, { width: 18 }, { width: 18 }, { width: 18 }, { width: 18 }, { width: 18 }];
   addTitle(summary, 'REALITRACK — RINGKASAN ANGGARAN DAN REALISASI', `Dibuat pada ${new Date().toLocaleString('id-ID')} · Sumber: salinan workspace saat ekspor.`, 10);
   if (simulationWorkspace) {
