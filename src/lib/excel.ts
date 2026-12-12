@@ -199,7 +199,6 @@ export async function buildExcelWorkbook(data: WorkspaceData): Promise<Uint8Arra
   );
   const categoryRows = categoryRowsFor(data, categories);
   const metricsByActivity = new Map(data.activities.map((activity) => [activity.id, activityMetrics(activity, categories)]));
-  const metricByCategory = new Map(categoryRows.map((entry) => [`${entry.activity.id}|${entry.category.id}`, entry]));
   const itemStart = FIRST_DATA_ROW;
   const itemEnd = Math.max(itemStart, itemStart + items.length - 1);
   const purchaseRowCount = Math.max(TRANSACTION_BUFFER_ROWS, purchases.length + 10);
@@ -225,7 +224,7 @@ export async function buildExcelWorkbook(data: WorkspaceData): Promise<Uint8Arra
     summary.getCell(4, column).value = kpiLabels[index]![0];
     summary.getCell(4, column).font = { name: 'Arial', size: 9, bold: true, color: { argb: palette.blueText } };
     summary.getCell(4, column).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: palette.blue } };
-    summary.getCell(4, column + 1).value = { formula: [
+    summary.getCell(5, column + 1).value = { formula: [
       `COUNTA('Data Kegiatan'!$A$${FIRST_DATA_ROW}:$A$${Math.max(FIRST_DATA_ROW, FIRST_DATA_ROW + data.activities.length - 1)})`,
       `SUM('Data Kegiatan'!$I$${FIRST_DATA_ROW}:$I$${Math.max(FIRST_DATA_ROW, FIRST_DATA_ROW + data.activities.length - 1)})`,
       `SUM('Data Kegiatan'!$J$${FIRST_DATA_ROW}:$J$${Math.max(FIRST_DATA_ROW, FIRST_DATA_ROW + data.activities.length - 1)})`,
@@ -269,35 +268,41 @@ export async function buildExcelWorkbook(data: WorkspaceData): Promise<Uint8Arra
     setFormula(summary, rowNumber, 5, `IFERROR(C${rowNumber}/B${rowNumber},0)`, metric.rate / 100);
   });
   styleRows(summary, 9, 8 + categorySummary.length, { formulaColumns: [2, 3, 4, 5], currencyColumns: [2, 3, 4], percentColumns: [5] });
-  summary.mergeCells(19, 1, 19, 10);
-  summary.getCell(19, 1).value = 'RINGKASAN PER KEGIATAN';
-  summary.getCell(19, 1).font = { name: 'Arial', size: 10, bold: true, color: { argb: palette.white } };
-  summary.getCell(19, 1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: palette.navy } };
+  const activitySectionRow = 10 + categorySummary.length;
+  const activityHeaderRow = activitySectionRow + 1;
+  const activityStartRow = activityHeaderRow + 1;
+  summary.mergeCells(activitySectionRow, 1, activitySectionRow, 10);
+  summary.getCell(activitySectionRow, 1).value = 'RINGKASAN PER KEGIATAN';
+  summary.getCell(activitySectionRow, 1).font = { name: 'Arial', size: 10, bold: true, color: { argb: palette.white } };
+  summary.getCell(activitySectionRow, 1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: palette.navy } };
   const activityHeaders = ['Kode kegiatan', 'Nama kegiatan', 'Tahun', 'Status', 'Jumlah komponen', 'Pagu', 'Realisasi', 'Sisa', 'Serapan', 'Progres fisik'];
   activityHeaders.forEach((value, index) => {
-    const cell = summary.getCell(20, index + 1);
+    const cell = summary.getCell(activityHeaderRow, index + 1);
     cell.value = value;
     cell.font = { name: 'Arial', size: 9, bold: true, color: { argb: palette.white } };
     cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: palette.navy } };
-    cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+    cell.alignment = { horizontal: 'center', vertical: 'center', wrapText: true };
   });
+  const sourceColumns = ['A', 'C', 'B', 'H', 'I', 'J', 'K', 'L'];
   data.activities.forEach((activity, index) => {
-    const rowNumber = 21 + index;
+    const rowNumber = activityStartRow + index;
     const sourceRow = FIRST_DATA_ROW + index;
-    for (let column = 1; column <= 14; column += 1) {
-      // Summary cells link to the authoritative activity sheet so that users can follow formulas.
-      if (column <= 8) summary.getCell(rowNumber, column).value = { formula: `'Data Kegiatan'!${String.fromCharCode(64 + column)}${sourceRow}`, result: [
-        activity.code, activity.name, activity.fiscalYear, activity.status,
-        activity.items.length,
-        activityMetrics(activity, categories).budget,
-        activityMetrics(activity, categories).realized,
-        activityMetrics(activity, categories).remaining,
-      ][column - 1] };
-    }
+    sourceColumns.forEach((sourceColumn, columnIndex) => {
+      summary.getCell(rowNumber, columnIndex + 1).value = {
+        formula: `'Data Kegiatan'!${sourceColumn}${sourceRow}`,
+        result: [
+          activity.code, activity.name, activity.fiscalYear, activity.status,
+          activity.items.length,
+          activityMetrics(activity, categories).budget,
+          activityMetrics(activity, categories).realized,
+          activityMetrics(activity, categories).remaining,
+        ][columnIndex],
+      };
+    });
     summary.getCell(rowNumber, 9).value = { formula: `'Data Kegiatan'!M${sourceRow}`, result: activityMetrics(activity, categories).financialRate / 100 };
     summary.getCell(rowNumber, 10).value = { formula: `'Data Kegiatan'!N${sourceRow}`, result: activityMetrics(activity, categories).physicalRate / 100 };
   });
-  styleRows(summary, 21, Math.max(21, 20 + data.activities.length), {
+  styleRows(summary, activityStartRow, Math.max(activityStartRow, activityStartRow + data.activities.length - 1), {
     formulaColumns: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
     currencyColumns: [6, 7, 8],
     percentColumns: [9, 10],
