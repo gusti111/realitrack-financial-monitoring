@@ -103,8 +103,11 @@ export function validatePurchaseRecordInput(
   if (values.reference.length > 120) return 'Nomor bukti maksimal 120 karakter.';
   if (values.notes.length > 1000) return 'Catatan transaksi maksimal 1.000 karakter.';
   if (values.categoryId.trim() === '') return 'Kategori transaksi wajib dipilih.';
+  if (!values.budgetItemId.trim()) {
+    return 'Pilih komponen anggaran agar transaksi baru dapat direkonsiliasi dengan pagu dan realisasi fisik.';
+  }
   const item = activity.items.find((entry) => entry.id === values.budgetItemId);
-  if (values.budgetItemId && (!item || item.categoryId !== values.categoryId)) {
+  if (!item || item.categoryId !== values.categoryId) {
     return 'Komponen anggaran tidak cocok dengan kategori transaksi.';
   }
   if (item && values.specification !== item.unit) {
