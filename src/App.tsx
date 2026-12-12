@@ -632,7 +632,9 @@ function App() {
     try {
       const workbookBytes = await buildExcelWorkbook(exportData);
       const stamp = new Date().toISOString().slice(0, 10);
-      downloadFile('realitrack-laporan' + suffix + '-' + stamp + '.xlsx', workbookBytes, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      const workbookBuffer = new ArrayBuffer(workbookBytes.byteLength);
+      new Uint8Array(workbookBuffer).set(workbookBytes);
+      downloadFile('realitrack-laporan' + suffix + '-' + stamp + '.xlsx', workbookBuffer, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
       notify(suffix ? 'Workbook contoh Excel berhasil diunduh.' : 'Workbook Excel .xlsx dengan rumus dan beberapa lembar laporan berhasil diunduh.');
     } catch (error) {
       notify(error instanceof Error ? 'Ekspor Excel gagal: ' + error.message : 'Workbook Excel tidak dapat dibuat.');
