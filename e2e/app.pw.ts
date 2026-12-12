@@ -62,7 +62,7 @@ test('can edit a legacy component while preserving its fractional unit price', a
   await expect(unitPrice).toHaveValue('850000.5');
   await page.getByRole('button', { name: 'Simpan komponen' }).click();
 
-  await expect(page.getByRole('status')).toContainText('Komponen belanja diperbarui.');
+  await expect(page.locator('.toast-message')).toContainText('Komponen belanja diperbarui.');
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
@@ -117,7 +117,7 @@ test('restores a validated JSON backup and reports the imported workspace', asyn
     buffer: Buffer.from(`\uFEFF${payload}`, 'utf-8'),
   });
 
-  await expect(page.getByRole('status')).toContainText('Data workspace berhasil dipulihkan');
+  await expect(page.locator('.toast-message')).toContainText('Data workspace berhasil dipulihkan');
   await page.getByRole('button', { name: /Daftar Kegiatan/ }).click();
   const activityTable = page.getByRole('region', { name: 'Tabel kegiatan, dapat digulir' });
   await expect(activityTable.getByText('Kegiatan hasil pemulihan cadangan', { exact: true })).toBeVisible();
@@ -130,7 +130,7 @@ test('keeps demo reset available only in the local demo settings', async ({ page
 
   page.on('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: 'Reset data demo' }).click();
-  await expect(page.getByRole('status')).toContainText('Workspace simulasi dipulihkan.');
+  await expect(page.locator('.toast-message')).toContainText('Workspace simulasi dipulihkan.');
 });
 
 test('offers a printable annual report that can be saved as PDF', async ({ page }) => {
@@ -248,13 +248,18 @@ test('preserves unreadable local data and pauses writes until the user makes a r
   });
   expect(newWorkspace).not.toBeNull();
   expect(newWorkspace.activities).toBeInstanceOf(Array);
-  expect(JSON.stringify(newWorkspace)).not.toContain(damagedPayload);
+  const recoveryState = await page.evaluate(() => ({
+    primary: localStorage.getItem('realitrack.workspace.v1'),
+    recovery: localStorage.getItem('realitrack.workspace.recovery.v1'),
+  }));
+  expect(recoveryState.primary).not.toBe(damagedPayload);
+  expect(recoveryState.recovery).toBeNull();
 });
 
-test('reopens the PWA offline and keeps workspace data isolated per browser profile', async ({ page, context, browser }) => {
+test('reopens the PWA offline, saves new activity data, and keeps workspaces isolated per browser profile', async ({ page, context, browser }) => {
   await page.goto('/realitrack-financial-monitoring/');
   await expect(page.getByRole('heading', { name: 'Ringkasan anggaran' })).toBeVisible();
-  await expect(page.getByText('MODE LOKAL')).toBeVisible();
+  await expect(page.locator('.environment-chip')).toContainText('LOKAL · TERSIMPAN');
 
   await page.evaluate(async () => {
     if (!('serviceWorker' in navigator)) throw new Error('Service workers are not supported.');
@@ -263,34 +268,42 @@ test('reopens the PWA offline and keeps workspace data isolated per browser prof
   await page.reload();
   await expect.poll(() => page.evaluate(() => Boolean(navigator.serviceWorker.controller))).toBe(true);
 
-  const localMarker = 'Workspace perangkat pertama';
-  await page.evaluate((marker) => {
-    const raw = localStorage.getItem('realitrack.workspace.v1');
-    if (!raw) throw new Error('Local workspace was not initialized.');
-    const workspace = JSON.parse(raw);
-    workspace.activities[0].name = marker;
-    localStorage.setItem('realitrack.workspace.v1', JSON.stringify(workspace));
-  }, localMarker);
-
   await context.setOffline(true);
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Ringkasan anggaran' })).toBeVisible();
-  const offlineName = await page.evaluate(() => {
+
+  const offlineActivityName = 'Kegiatan disimpan tanpa internet';
+  await page.getByRole('button', { name: 'Daftar Kegiatan', exact: true }).click();
+  await page.getByRole('button', { name: 'Tambah kegiatan' }).click();
+  await page.getByPlaceholder('Contoh: Penyusunan laporan kinerja').fill(offlineActivityName);
+  await page.getByLabel(/Kode kegiatan/).fill('OFFLINE-2026-001');
+  await page.getByLabel('Tahun anggaran').fill('2026');
+  await page.getByLabel('Unit kerja').fill('Unit Pengujian Offline');
+  await page.getByRole('button', { name: 'Simpan kegiatan' }).click();
+
+  await expect(page.getByRole('heading', { name: 'Rincian belanja' })).toBeVisible();
+  await expect(page.locator('.environment-chip')).toContainText('LOKAL · TERSIMPAN');
+
+  await page.reload();
+  await expect(page.getByRole('heading', { name: 'Ringkasan anggaran' })).toBeVisible();
+  await page.getByRole('button', { name: 'Daftar Kegiatan', exact: true }).click();
+  const firstDeviceHasActivity = await page.evaluate((name) => {
     const raw = localStorage.getItem('realitrack.workspace.v1');
-    return raw ? JSON.parse(raw).activities[0].name : null;
-  });
-  expect(offlineName).toBe(localMarker);
+    return raw ? JSON.parse(raw).activities.some((activity: { name: string }) => activity.name === name) : false;
+  }, offlineActivityName);
+  expect(firstDeviceHasActivity).toBe(true);
+  await expect(page.getByText(offlineActivityName, { exact: true })).toBeVisible();
 
   const secondContext = await browser.newContext();
   try {
     const secondPage = await secondContext.newPage();
     await secondPage.goto('http://127.0.0.1:4173/realitrack-financial-monitoring/');
     await expect(secondPage.getByRole('heading', { name: 'Ringkasan anggaran' })).toBeVisible();
-    const secondWorkspaceName = await secondPage.evaluate(() => {
+    const secondDeviceHasActivity = await secondPage.evaluate((name) => {
       const raw = localStorage.getItem('realitrack.workspace.v1');
-      return raw ? JSON.parse(raw).activities[0].name : null;
-    });
-    expect(secondWorkspaceName).not.toBe(localMarker);
+      return raw ? JSON.parse(raw).activities.some((activity: { name: string }) => activity.name === name) : false;
+    }, offlineActivityName);
+    expect(secondDeviceHasActivity).toBe(false);
   } finally {
     await secondContext.close();
     await context.setOffline(false);

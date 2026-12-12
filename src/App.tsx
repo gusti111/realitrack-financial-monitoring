@@ -796,7 +796,6 @@ function App() {
             )}
             <span
               className={`environment-chip ${cloudEnabled ? 'cloud-environment-chip' : recoveryBackup !== null || localSaveStatus === 'error' ? 'storage-error-chip' : ''}`}
-              role="status"
               aria-live="polite"
             >
               <span />
