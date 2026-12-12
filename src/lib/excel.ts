@@ -1,4 +1,4 @@
-import { Workbook, type Worksheet } from 'exceljs-community';
+import ExcelJS, { type Worksheet, type Workbook } from 'exceljs-community';
 import { activityMetrics, categoryMetrics, itemActualVolume, itemBudget, itemRealizedAmount, purchaseAmount, workspaceCategoryMetrics, workspaceMetrics } from './metrics';
 import { getWorkspaceCategories } from './storage';
 import { formatMonth } from './format';
@@ -180,7 +180,7 @@ function addInstructionSheet(workbook: Workbook): void {
 
 export async function buildExcelWorkbook(data: WorkspaceData): Promise<Uint8Array> {
   const categories = getWorkspaceCategories(data);
-  const workbook = new Workbook();
+  const workbook = new ExcelJS.Workbook();
   workbook.creator = 'RealiTrack';
   workbook.subject = 'Laporan anggaran dan realisasi kegiatan';
   workbook.title = 'RealiTrack - Laporan Anggaran dan Realisasi';
