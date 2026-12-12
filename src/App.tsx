@@ -828,6 +828,18 @@ function App() {
     }
   };
 
+  const handleLoadDemo = () => {
+    if (data.activities.length > 0 || (data.logs?.length ?? 0) > 0 || (data.categories?.length ?? 0) > 0) {
+      notify('Data simulasi hanya dapat dimuat jika workspace benar-benar kosong. Kegiatan, kategori, dan riwayat yang sudah ada tidak diubah.');
+      return;
+    }
+    const fresh = freshDemoWorkspace();
+    setData(fresh);
+    setSelectedActivityId(fresh.activities[0]?.id ?? '');
+    setDashboardYear(fresh.activities[0]?.fiscalYear ?? new Date().getFullYear());
+    notify('3 contoh kegiatan berhasil dimuat. Data ini hanya simulasi, bukan data keuangan riil.');
+  };
+
   const handleResetDemo = () => {
     if (cloudEnabled) {
       notify('Reset data simulasi hanya tersedia pada mode demo lokal.');
@@ -1018,7 +1030,11 @@ function App() {
             />
           )}
           {data.activities.length === 0 && view !== 'settings' && view !== 'guide' && (
-            <EmptyState onCreate={() => openModal({ type: 'activity' })} />
+            <EmptyState
+              onCreate={() => openModal({ type: 'activity' })}
+              onLoadDemo={handleLoadDemo}
+              canLoadDemo={(data.activities.length === 0 && (data.logs?.length ?? 0) === 0 && (data.categories?.length ?? 0) === 0)}
+            />
           )}
           <footer className="page-footer"><span>RealiTrack <b>v{appVersion}</b></span><span>{cloudEnabled ? `Cloud workspace · ${syncStatus === 'saved' ? 'Perubahan tersimpan' : syncStatus === 'saving' ? 'Menyimpan perubahan' : syncStatus === 'error' ? 'Perlu pemeriksaan sinkronisasi' : 'Memuat data'}` : `Local workspace · ${recoveryBackup !== null ? 'Pemulihan diperlukan; penyimpanan dijeda' : localSaveStatus === 'error' ? 'Perubahan belum tersimpan' : 'Tersimpan di perangkat ini'}`}</span></footer>
         </div>
@@ -1295,8 +1311,17 @@ function SettingsView({ activityCount, itemCount, darkMode, onTheme, onExportJso
   </div>;
 }
 
-function EmptyState({ onCreate }: { onCreate: () => void }) {
-  return <div className="empty-state panel"><div className="empty-state-icon"><FolderKanban size={25} /></div><h3>Belum ada kegiatan</h3><p>Tambahkan kegiatan pertama untuk mulai mencatat anggaran dan realisasinya.</p><button className="button-primary" onClick={onCreate}><Plus size={16} /> Tambah kegiatan</button></div>;
+function EmptyState({ onCreate, onLoadDemo, canLoadDemo }: { onCreate: () => void; onLoadDemo: () => void; canLoadDemo: boolean }) {
+  return <div className="empty-state panel">
+    <div className="empty-state-icon"><FolderKanban size={25} /></div>
+    <h3>Workspace masih kosong</h3>
+    <p>Belum ada kegiatan yang tersimpan di workspace ini. Untuk mencoba alur aplikasi, muat contoh kegiatan, anggaran, realisasi, dan transaksi. Contoh ini adalah data simulasi, bukan data keuangan riil.</p>
+    <div className="empty-state-actions">
+      <button className="button-primary" onClick={onLoadDemo} disabled={!canLoadDemo}><Database size={16} /> Muat data simulasi</button>
+      <button className="button-secondary" onClick={onCreate}><Plus size={16} /> Buat kegiatan sendiri</button>
+    </div>
+    <span className="empty-state-note">{canLoadDemo ? 'Data simulasi hanya dimasukkan setelah tombol dipilih dan tidak akan menimpa workspace yang sudah berisi kegiatan, kategori, atau riwayat.' : 'Workspace ini masih tidak memiliki kegiatan, tetapi sudah menyimpan kategori khusus atau riwayat. Data simulasi dinonaktifkan agar pengaturan yang ada tidak tertimpa.'}</span>
+  </div>;
 }
 
 interface ActivityFormValues extends Omit<Activity, 'id' | 'items' | 'monthlyRealization' | 'updatedAt'> {}

@@ -9,6 +9,41 @@ test.beforeEach(async ({ page }) => {
   await page.reload();
 });
 
+test('lets a user load sample data from an empty workspace without replacing existing records', async ({ page }) => {
+  await page.evaluate(() => {
+    localStorage.setItem('realitrack.workspace.v1', JSON.stringify({ activities: [] }));
+  });
+  await page.reload();
+
+  await expect(page.getByRole('heading', { name: 'Workspace masih kosong' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Muat data simulasi' })).toBeVisible();
+  await expect(page.getByText(/bukan data keuangan riil/i)).toBeVisible();
+
+  await page.getByRole('button', { name: 'Muat data simulasi' }).click();
+  await expect(page.getByRole('heading', { name: 'Ringkasan anggaran' })).toBeVisible();
+  await expect(page.getByText('Penyusunan Laporan Kinerja Perangkat Daerah')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Daftar Kegiatan' }).click();
+  const activityTable = page.getByRole('region', { name: 'Tabel kegiatan, dapat digulir' });
+  await expect(activityTable.getByText('PRG-001/2026')).toBeVisible();
+  await expect(activityTable.getByText('PRG-002/2026')).toBeVisible();
+  await expect(activityTable.getByText('PRG-003/2026')).toBeVisible();
+});
+
+test('does not offer sample data when the empty workspace still has saved custom categories', async ({ page }) => {
+  await page.evaluate(() => {
+    localStorage.setItem('realitrack.workspace.v1', JSON.stringify({
+      activities: [],
+      categories: [{ id: 'custom-category', name: 'Kategori Khusus', short: 'Khusus' }],
+    }));
+  });
+  await page.reload();
+
+  await expect(page.getByRole('heading', { name: 'Workspace masih kosong' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Muat data simulasi' })).toBeDisabled();
+  await expect(page.getByText(/sudah menyimpan kategori khusus atau riwayat/i)).toBeVisible();
+});
+
 test('loads the dashboard and exposes year-based summary controls', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Ringkasan anggaran' })).toBeVisible();
   await expect(page.getByLabel('Filter tahun anggaran dashboard')).toHaveValue('2026');
