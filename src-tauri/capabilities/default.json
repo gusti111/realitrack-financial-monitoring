@@ -3,5 +3,15 @@
   "identifier": "default",
   "description": "Default access for the RealiTrack desktop window.",
   "windows": ["main"],
-  "permissions": ["core:default"]
+  "permissions": [
+    "core:default",
+    {
+      "identifier": "opener:allow-open-url",
+      "allow": [
+        {
+          "url": "https://github.com/gusti111/realitrack-financial-monitoring/releases/latest/download/RealiTrack-Setup.exe"
+        }
+      ]
+    }
+  ]
 }
