@@ -51,7 +51,7 @@ import { clearWorkspaceRecovery, getWorkspaceCategories, isLocalDemoStorage, isW
 import { parseNonNegativeNumberInput, validateActivityInput, validateBudgetItemInput, validateCategoryInput, validatePurchaseRecordInput } from './lib/validation';
 import { cloudEnabled, loadCloudWorkspace, saveCloudWorkspace, supabase } from './lib/supabase';
 import { readCloudCache, writeCloudCache, clearCloudCache } from './lib/cloud-cache';
-import { buildExcelWorkbook } from './lib/excel';
+import { buildExcelWorkbook, buildMonthlyExcelWorkbook } from './lib/excel';
 import { AuthScreen } from './components/AuthScreen';
 import { PasswordRecoveryScreen } from './components/PasswordRecoveryScreen';
 import { Dashboard, MetricCard, StatusBadge } from './components/dashboard/Dashboard';
@@ -743,6 +743,21 @@ function App() {
     }
   };
 
+  const handleExportMonthlyExcel = async (activity: Activity, monthIndex: number): Promise<void> => {
+    try {
+      const workbookBytes = await buildMonthlyExcelWorkbook(activity, categories, monthIndex);
+      const workbookBuffer = new ArrayBuffer(workbookBytes.byteLength);
+      new Uint8Array(workbookBuffer).set(workbookBytes);
+      const activitySlug = activity.code.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      const monthSlug = String(monthIndex + 1).padStart(2, '0');
+      const fileName = 'realitrack-realisasi-' + activitySlug + '-' + activity.fiscalYear + '-' + monthSlug + '.xlsx';
+      downloadFile(fileName, workbookBuffer, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      notify('Laporan XLSX ' + formatMonth(monthIndex) + ' berhasil diekspor.');
+    } catch (error) {
+      notify(error instanceof Error ? 'Ekspor laporan bulanan gagal: ' + error.message : 'Laporan bulanan tidak dapat dibuat.');
+    }
+  };
+
   const handleExportDemoExcel = () => {
     void handleExportExcel(guideDemoData, '-simulasi');
   };
@@ -1003,7 +1018,7 @@ function App() {
             <ExpensesView activity={selectedActivity} categories={categories} onAdd={() => openModal({ type: 'item' })} onEdit={(item) => openModal({ type: 'item', item })} onDelete={handleDeleteItem} onManageCategory={(category) => openModal({ type: 'category', category })} onDeleteCategory={handleDeleteCategory} />
           )}
           {view === 'purchases' && selectedActivity && <PurchasesView activity={selectedActivity} categories={categories} onAdd={() => openModal({ type: 'purchase' })} onEdit={(purchase) => openModal({ type: 'purchase', purchase })} onDelete={handleDeletePurchase} />}
-          {view === 'monthly' && selectedActivity && <MonthlyView activity={selectedActivity} categories={categories} onChange={handleMonthlyChange} />}
+          {view === 'monthly' && selectedActivity && <MonthlyView activity={selectedActivity} categories={categories} onChange={handleMonthlyChange} onExport={(monthIndex) => { void handleExportMonthlyExcel(selectedActivity, monthIndex); }} />}
           {view === 'reports' && selectedActivity && <ReportsView activity={selectedActivity} categories={categories} />}
           {view === 'guide' && <GuideView data={guideDemoData} onNavigate={navigate} onExportDemo={handleExportDemoExcel} />}
           {view === 'logs' && <ActivityLogView logs={data.logs ?? []} />}
@@ -1206,14 +1221,16 @@ function ActivityLogView({ logs }: { logs: ActivityLog[] }) {
   </section>;
 }
 
-function MonthlyView({ activity, categories: categoryOptions, onChange }: { activity: Activity; categories: BudgetCategory[]; onChange: (categoryId: CategoryId, monthIndex: number, value: string) => void }) {
+function MonthlyView({ activity, categories: categoryOptions, onChange, onExport }: { activity: Activity; categories: BudgetCategory[]; onChange: (categoryId: CategoryId, monthIndex: number, value: string) => void; onExport: (monthIndex: number) => void }) {
+  const [selectedMonth, setSelectedMonth] = useState(() => new Date().getMonth());
   const categories = categoryMetrics(activity, categoryOptions);
   const monthTotals = Array.from({ length: 12 }, (_, month) => categories.reduce((total, category) => total + (category.monthly[month] ?? 0), 0));
   const grandTotal = monthTotals.reduce((total, amount) => total + amount, 0);
+  const selectedMonthTotal = monthTotals[selectedMonth] ?? 0;
   const purchaseMonthCount = (activity.purchaseRecords ?? []).length;
   return <>
     <section className="detail-banner detail-banner-compact"><div><span className="detail-code">{activity.code}</span><h2>{activity.name}</h2><p>Periode pencatatan tahun {activity.fiscalYear}</p></div><span className="subtle-chip"><CalendarDays size={14} /> 12 periode</span></section>
-    <section className="panel page-panel"><div className="panel-heading"><div><h3>Realisasi keuangan per bulan</h3><p>Nilai transaksi pembelian otomatis mengisi bulan yang sama. Bulan tanpa transaksi dapat diisi manual.</p></div><span className="subtle-chip">Total {formatCompactCurrency(grandTotal)}</span></div>
+    <section className="panel page-panel"><div className="panel-heading"><div><h3>Realisasi keuangan per bulan</h3><p>Nilai transaksi pembelian otomatis mengisi bulan yang sama. Pilih bulan laporan untuk mengunduh rekap XLSX khusus periode tersebut.</p><span className="subtle-chip monthly-total-chip">Realisasi {formatMonth(selectedMonth)}: {formatCompactCurrency(selectedMonthTotal)} · Total tahun: {formatCompactCurrency(grandTotal)}</span></div><div className="monthly-report-toolbar"><label className="activity-select-wrap monthly-month-select"><CalendarDays size={15} /><select aria-label="Pilih bulan laporan" value={selectedMonth} onChange={(event) => setSelectedMonth(Number(event.target.value))}>{Array.from({ length: 12 }, (_, index) => <option key={index} value={index}>{formatMonth(index)}</option>)}</select><ChevronDown size={14} /></label><button className="button-primary" onClick={() => onExport(selectedMonth)}><FileSpreadsheet size={15} /> Ekspor XLSX bulanan</button></div></div>
       <div className="table-scroll monthly-table-scroll"><table className="data-table monthly-table"><thead><tr><th>Kategori belanja</th>{Array.from({ length: 12 }, (_, index) => <th key={index}>{formatMonth(index, true)}</th>)}<th>Total</th></tr></thead><tbody>
         {categories.map((category) => <tr key={category.categoryId}><td><div className="table-primary">{category.name}</div></td>{category.monthly.map((amount, index) => {
           const tracked = (activity.purchaseRecords ?? []).some((purchase) => purchase.categoryId === category.categoryId && new Date(`${purchase.purchaseDate}T00:00:00`).getMonth() === index);
