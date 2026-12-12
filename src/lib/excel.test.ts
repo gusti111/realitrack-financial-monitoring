@@ -175,7 +175,7 @@ describe('Excel workbook export', () => {
 
     const reconciliation = workbook.getWorksheet('Realisasi Tidak Teralokasi')!;
     const matchingRow = Array.from({ length: reconciliation.rowCount - 5 }, (_, index) => index + 5)
-      .find((row) => reconciliation.getCell(row, 8).value === 'Transaksi lama belum tertaut');
+      .find((row) => (reconciliation.getCell(row, 8).value as { result?: string } | undefined)?.result === 'Transaksi lama belum tertaut');
     expect(matchingRow).toBeTruthy();
     const reconciledAmount = reconciliation.getCell(matchingRow!, 9).value as { formula?: string; result?: number };
     expect(reconciledAmount.formula).toContain("'Transaksi Pembelian'!$K$");
