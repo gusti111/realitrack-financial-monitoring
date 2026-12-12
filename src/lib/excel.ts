@@ -1,4 +1,4 @@
-import ExcelJS, { type Worksheet } from 'exceljs-community';
+import ExcelJS, { type Worksheet, type Workbook } from 'exceljs-community';
 import { activityMetrics, categoryMetrics, itemActualVolume, itemBudget, itemRealizedAmount, purchaseAmount, workspaceCategoryMetrics, workspaceMetrics } from './metrics';
 import { getWorkspaceCategories } from './storage';
 import { formatMonth } from './format';
@@ -7,7 +7,6 @@ import type { Activity, BudgetCategory, WorkspaceData } from '../types';
 const HEADER_ROW = 4;
 const FIRST_DATA_ROW = HEADER_ROW + 1;
 const TRANSACTION_BUFFER_ROWS = 30;
-const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 const palette = {
   navy: '17365D',
@@ -45,7 +44,7 @@ function addTitle(sheet: Worksheet, title: string, subtitle: string, columnCount
 }
 
 function createDataSheet(
-  workbook: ExcelJS.Workbook,
+  workbook: Workbook,
   name: string,
   title: string,
   subtitle: string,
@@ -189,7 +188,6 @@ export async function buildExcelWorkbook(data: WorkspaceData): Promise<Uint8Arra
   workbook.created = new Date();
   workbook.modified = new Date();
   workbook.calcProperties.fullCalcOnLoad = true;
-  workbook.calcProperties.forceFullCalc = true;
 
   const items = data.activities.flatMap((activity) =>
     activity.items.map((item) => ({ activity, item })),
@@ -224,19 +222,22 @@ export async function buildExcelWorkbook(data: WorkspaceData): Promise<Uint8Arra
     summary.getCell(4, column).value = kpiLabels[index]![0];
     summary.getCell(4, column).font = { name: 'Arial', size: 9, bold: true, color: { argb: palette.blueText } };
     summary.getCell(4, column).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: palette.blue } };
-    summary.getCell(5, column + 1).value = { formula: [
-      `COUNTA('Data Kegiatan'!$A$${FIRST_DATA_ROW}:$A$${Math.max(FIRST_DATA_ROW, FIRST_DATA_ROW + data.activities.length - 1)})`,
-      `SUM('Data Kegiatan'!$I$${FIRST_DATA_ROW}:$I$${Math.max(FIRST_DATA_ROW, FIRST_DATA_ROW + data.activities.length - 1)})`,
-      `SUM('Data Kegiatan'!$J$${FIRST_DATA_ROW}:$J$${Math.max(FIRST_DATA_ROW, FIRST_DATA_ROW + data.activities.length - 1)})`,
-      `SUM('Data Kegiatan'!$K$${FIRST_DATA_ROW}:$K$${Math.max(FIRST_DATA_ROW, FIRST_DATA_ROW + data.activities.length - 1)})`,
-      `SUM('Data Kegiatan'!$L$${FIRST_DATA_ROW}:$L$${Math.max(FIRST_DATA_ROW, FIRST_DATA_ROW + data.activities.length - 1)})`,
-    ][index], result: [
+    const activityLastRow = Math.max(FIRST_DATA_ROW, FIRST_DATA_ROW + data.activities.length - 1);
+    const kpiFormulas = [
+      `COUNTA('Data Kegiatan'!$A${FIRST_DATA_ROW}:$A${activityLastRow})`,
+      `SUM('Data Kegiatan'!$I${FIRST_DATA_ROW}:$I${activityLastRow})`,
+      `SUM('Data Kegiatan'!$J${FIRST_DATA_ROW}:$J${activityLastRow})`,
+      `SUM('Data Kegiatan'!$K${FIRST_DATA_ROW}:$K${activityLastRow})`,
+      `SUM('Data Kegiatan'!$L${FIRST_DATA_ROW}:$L${activityLastRow})`,
+    ];
+    const kpiResults = [
       data.activities.length,
       items.length,
       workspaceMetrics(data).budget,
       workspaceMetrics(data).realized,
       workspaceMetrics(data).remaining,
-    ][index] };
+    ];
+    summary.getCell(5, column + 1).value = { formula: kpiFormulas[index]!, result: kpiResults[index]! };
     summary.getCell(5, column + 1).font = { name: 'Arial', size: 11, bold: true, color: { argb: palette.greenText } };
     summary.getCell(5, column + 1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: palette.green } };
     summary.getCell(5, column + 1).alignment = { horizontal: 'center', vertical: 'middle' };
@@ -282,7 +283,7 @@ export async function buildExcelWorkbook(data: WorkspaceData): Promise<Uint8Arra
     cell.value = value;
     cell.font = { name: 'Arial', size: 9, bold: true, color: { argb: palette.white } };
     cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: palette.navy } };
-    cell.alignment = { horizontal: 'center', vertical: 'center', wrapText: true };
+    cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
   });
   const sourceColumns = ['A', 'C', 'B', 'H', 'I', 'J', 'K', 'L'];
   data.activities.forEach((activity, index) => {
