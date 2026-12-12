@@ -87,6 +87,7 @@ const defaultMonthly = (categories: readonly BudgetCategory[] = CATEGORY_OPTIONS
 function App() {
   const [data, setData] = useState<WorkspaceData>(() => loadWorkspace());
   const [recoveryBackup, setRecoveryBackup] = useState<string | null>(() => readWorkspaceRecovery());
+  const [recoveryExported, setRecoveryExported] = useState(false);
   const [localSaveStatus, setLocalSaveStatus] = useState<'saving' | 'saved' | 'error'>('saving');
   const [session, setSession] = useState<import('@supabase/supabase-js').Session | null>(null);
   const [passwordRecovery, setPasswordRecovery] = useState(false);
@@ -492,6 +493,7 @@ function App() {
       mimeType = 'text/plain;charset=utf-8';
     }
     downloadFile(`realitrack-recovery-${stamp}.${extension}`, recoveryBackup, mimeType);
+    setRecoveryExported(true);
     notify('Salinan pemulihan diunduh. Periksa file tersebut sebelum memulai workspace baru.');
   };
 
@@ -819,7 +821,7 @@ function App() {
               </div>
               <div className="local-recovery-actions">
                 <button className="button-secondary" onClick={handleExportRecovery}>Unduh salinan pemulihan</button>
-                <button className="button-danger" onClick={handleStartFreshWorkspace}>Mulai workspace baru</button>
+                <button className="button-danger" disabled={!recoveryExported} onClick={handleStartFreshWorkspace}>Mulai workspace baru</button>
               </div>
             </section>
           )}

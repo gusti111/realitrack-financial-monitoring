@@ -226,6 +226,8 @@ test('preserves unreadable local data and pauses writes until the user makes a r
   await page.reload();
   const recoveryNotice = page.getByRole('alert');
   await expect(recoveryNotice).toContainText('Data lokal perlu dipulihkan');
+  const startFreshButton = page.getByRole('button', { name: 'Mulai workspace baru' });
+  await expect(startFreshButton).toBeDisabled();
 
   const preservedPayload = await page.evaluate(() => localStorage.getItem('realitrack.workspace.v1'));
   expect(preservedPayload).toBe(damagedPayload);
@@ -234,6 +236,7 @@ test('preserves unreadable local data and pauses writes until the user makes a r
   await page.getByRole('button', { name: 'Unduh salinan pemulihan' }).click();
   const download = await downloadPromise;
   expect(download.suggestedFilename()).toMatch(/realitrack-recovery-.*\.txt$/);
+  await expect(startFreshButton).toBeEnabled();
 
   page.once('dialog', (dialog) => dialog.accept());
   await page.getByRole('button', { name: 'Mulai workspace baru' }).click();
