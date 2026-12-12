@@ -9,17 +9,24 @@ const FIRST_DATA_ROW = HEADER_ROW + 1;
 const TRANSACTION_BUFFER_ROWS = 30;
 
 const palette = {
-  navy: '17365D',
-  blue: 'DDEBF7',
-  blueText: '1F4E78',
-  lightBlue: 'EAF2F8',
-  input: 'FFF2CC',
-  green: 'E2F0D9',
-  greenText: '375623',
-  red: 'FCE4D6',
-  line: 'D9E2F3',
+  navy: '14283D',
+  navySoft: '203D55',
+  teal: '0F766E',
+  tealSoft: 'DDF1EE',
+  blue: 'E8EFF6',
+  blueText: '294B63',
+  lightBlue: 'EDF4F8',
+  gold: 'C6A66B',
+  goldSoft: 'F6F0E3',
+  input: 'FFF5DE',
+  green: 'E5F2EB',
+  greenText: '25624D',
+  red: 'FBE8E6',
+  line: 'D6E0E8',
   white: 'FFFFFF',
-  muted: '666666',
+  muted: '647487',
+  ink: '243447',
+  stripe: 'F5F8FA',
 };
 
 const currencyFormat = '"Rp" #,##0;[Red]("Rp" #,##0);-';
@@ -29,18 +36,23 @@ type CategoryRow = { activity: Activity; category: BudgetCategory; monthly: numb
 
 function addTitle(sheet: Worksheet, title: string, subtitle: string, columnCount: number): void {
   sheet.mergeCells(1, 1, 1, columnCount);
-  sheet.getCell(1, 1).value = title;
-  sheet.getCell(1, 1).font = { name: 'Arial', size: 16, bold: true, color: { argb: palette.white } };
-  sheet.getCell(1, 1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: palette.navy } };
-  sheet.getCell(1, 1).alignment = { vertical: 'middle', horizontal: 'left' };
-  sheet.getRow(1).height = 30;
+  const titleCell = sheet.getCell(1, 1);
+  titleCell.value = title;
+  titleCell.font = { name: 'Aptos Display', size: 20, bold: true, color: { argb: palette.white } };
+  titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: palette.navy } };
+  titleCell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+  titleCell.border = { bottom: { style: 'medium', color: { argb: palette.teal } } };
+  sheet.getRow(1).height = 38;
 
   sheet.mergeCells(2, 1, 2, columnCount);
-  sheet.getCell(2, 1).value = subtitle;
-  sheet.getCell(2, 1).font = { name: 'Arial', size: 9, italic: true, color: { argb: palette.muted } };
-  sheet.getCell(2, 1).alignment = { vertical: 'middle', wrapText: true };
-  sheet.getRow(2).height = 28;
+  const subtitleCell = sheet.getCell(2, 1);
+  subtitleCell.value = subtitle;
+  subtitleCell.font = { name: 'Aptos', size: 10, color: { argb: palette.muted } };
+  subtitleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: palette.blue } };
+  subtitleCell.alignment = { vertical: 'middle', wrapText: true, indent: 1 };
+  sheet.getRow(2).height = 25;
   sheet.addRow([]);
+  sheet.getRow(3).height = 8;
 }
 
 function createDataSheet(
@@ -168,7 +180,7 @@ function addInstructionSheet(workbook: Workbook): void {
     const row = sheet.getRow(index);
     row.height = 36;
     row.eachCell((cell, col) => {
-      cell.font = { name: 'Arial', size: 9, bold: col === 1, color: { argb: '202B40' } };
+      cell.font = { name: 'Aptos', size: 10, bold: col === 1, color: { argb: palette.ink } };
       cell.alignment = { vertical: 'middle', wrapText: true };
       cell.border = { bottom: { style: 'thin', color: { argb: palette.line } } };
       if (col === 1) cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: palette.blue } };
@@ -176,6 +188,174 @@ function addInstructionSheet(workbook: Workbook): void {
   }
   sheet.views = [{ state: 'frozen', ySplit: 4 }];
   sheet.pageSetup = { orientation: 'portrait', fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
+}
+
+
+export async function buildMonthlyExcelWorkbook(
+  activity: Activity,
+  categories: readonly BudgetCategory[],
+  monthIndex: number,
+): Promise<Uint8Array> {
+  if (!Number.isInteger(monthIndex) || monthIndex < 0 || monthIndex > 11) {
+    throw new RangeError('Bulan laporan harus berada di antara Januari dan Desember.');
+  }
+
+  const categorySummary = categoryMetrics(activity, categories);
+  const metrics = activityMetrics(activity, categories);
+  const monthTotal = categorySummary.reduce((total, category) => total + (category.monthly[monthIndex] ?? 0), 0);
+  const cumulativeTotal = categorySummary.reduce(
+    (total, category) => total + category.monthly.slice(0, monthIndex + 1).reduce((sum, amount) => sum + amount, 0),
+    0,
+  );
+  const purchases = (activity.purchaseRecords ?? [])
+    .filter((purchase) => {
+      const date = new Date(purchase.purchaseDate + 'T00:00:00');
+      return !Number.isNaN(date.getTime()) && date.getFullYear() === activity.fiscalYear && date.getMonth() === monthIndex;
+    })
+    .sort((left, right) => left.purchaseDate.localeCompare(right.purchaseDate));
+
+  const workbook = new ExcelJS.Workbook();
+  workbook.creator = 'RealiTrack';
+  workbook.subject = 'Laporan realisasi anggaran bulanan';
+  workbook.title = 'RealiTrack - Laporan Bulanan ' + activity.code;
+  workbook.company = 'RealiTrack';
+  workbook.created = new Date();
+  workbook.modified = new Date();
+  workbook.calcProperties.fullCalcOnLoad = true;
+
+  const summary = workbook.addWorksheet('Ringkasan Bulanan');
+  summary.columns = [30, 23, 22, 23, 20, 20, 20, 20, 18, 18].map((width) => ({ width }));
+  addTitle(
+    summary,
+    'REALITRACK | LAPORAN REALISASI BULANAN',
+    'Ringkasan realisasi keuangan dan transaksi pembelian untuk satu periode laporan.',
+    10,
+  );
+  summary.addRow(['Nama kegiatan', activity.name, 'Bulan laporan', formatMonth(monthIndex)]);
+  summary.addRow(['Kode kegiatan', activity.code, 'Tahun anggaran', activity.fiscalYear]);
+  summary.getRow(4).height = 27;
+  summary.getRow(5).height = 25;
+  [4, 5].forEach((rowNumber) => {
+    for (const column of [1, 3]) {
+      const cell = summary.getCell(rowNumber, column);
+      cell.font = { name: 'Aptos', size: 10, bold: true, color: { argb: palette.blueText } };
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: palette.blue } };
+    }
+    for (const column of [2, 4]) {
+      const cell = summary.getCell(rowNumber, column);
+      cell.font = { name: 'Aptos', size: 10, bold: true, color: { argb: palette.ink } };
+      cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: palette.stripe } };
+      cell.alignment = { vertical: 'middle', wrapText: true };
+    }
+  });
+
+  const detailStart = FIRST_DATA_ROW;
+  const detailEnd = detailStart + Math.max(0, categorySummary.length - 1);
+  const kpis = [
+    { column: 1, label: 'PAGU TAHUNAN', formula: "SUM('Rincian Kategori'!B" + detailStart + ':B' + detailEnd + ')', result: metrics.budget, format: currencyFormat },
+    { column: 3, label: 'REALISASI BULAN INI', formula: "SUM('Rincian Kategori'!C" + detailStart + ':C' + detailEnd + ')', result: monthTotal, format: currencyFormat },
+    { column: 5, label: 'REALISASI KUMULATIF', formula: "SUM('Rincian Kategori'!D" + detailStart + ':D' + detailEnd + ')', result: cumulativeTotal, format: currencyFormat },
+    { column: 7, label: 'SISA PAGU KUMULATIF', formula: "SUM('Rincian Kategori'!F" + detailStart + ':F' + detailEnd + ')', result: metrics.budget - cumulativeTotal, format: currencyFormat },
+    { column: 9, label: 'SERAPAN KUMULATIF', formula: "IFERROR(F8/B8,0)", result: metrics.budget > 0 ? cumulativeTotal / metrics.budget : 0, format: percentFormat },
+  ];
+  for (const kpi of kpis) {
+    summary.mergeCells(7, kpi.column, 7, kpi.column + 1);
+    summary.mergeCells(8, kpi.column, 8, kpi.column + 1);
+    const label = summary.getCell(7, kpi.column);
+    label.value = kpi.label;
+    label.font = { name: 'Aptos', size: 9, bold: true, color: { argb: palette.white } };
+    label.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: palette.navySoft } };
+    label.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+    const value = summary.getCell(8, kpi.column);
+    value.value = { formula: kpi.formula, result: kpi.result };
+    value.font = { name: 'Aptos Display', size: 13, bold: true, color: { argb: palette.greenText } };
+    value.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: palette.green } };
+    value.alignment = { horizontal: 'center', vertical: 'middle' };
+    value.numFmt = kpi.format;
+  }
+  summary.getRow(7).height = 30;
+  summary.getRow(8).height = 34;
+  summary.mergeCells(10, 1, 10, 10);
+  summary.getCell(10, 1).value = 'CATATAN PERIODE';
+  summary.getCell(10, 1).font = { name: 'Aptos', size: 10, bold: true, color: { argb: palette.white } };
+  summary.getCell(10, 1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: palette.teal } };
+  summary.mergeCells(11, 1, 11, 10);
+  summary.getCell(11, 1).value = 'Realisasi kumulatif menghitung Januari sampai ' + formatMonth(monthIndex) + ' tahun ' + activity.fiscalYear + '. Nilai transaksi berasal dari pembelian yang tercatat; realisasi manual tetap ditampilkan bila tidak ada transaksi pada kategori dan bulan terkait.';
+  summary.getCell(11, 1).font = { name: 'Aptos', size: 10, color: { argb: palette.muted } };
+  summary.getCell(11, 1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: palette.blue } };
+  summary.getCell(11, 1).alignment = { vertical: 'middle', wrapText: true };
+  summary.getRow(11).height = 42;
+  summary.views = [{ state: 'frozen', ySplit: 5, showGridLines: false, zoomScale: 90 }];
+  summary.pageSetup = { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 1 };
+
+  const categorySheet = createDataSheet(
+    workbook,
+    'Rincian Kategori',
+    'REKAP REALISASI PER KATEGORI',
+    'Perbandingan pagu tahunan, realisasi bulan berjalan, akumulasi sampai bulan laporan, dan sisa pagu.',
+    ['Kategori', 'Pagu tahunan', 'Realisasi bulan ini', 'Realisasi kumulatif', 'Serapan kumulatif', 'Sisa pagu'],
+    [32, 20, 22, 22, 18, 20],
+  );
+  categorySummary.forEach((category, index) => {
+    const rowNumber = FIRST_DATA_ROW + index;
+    const monthAmount = category.monthly[monthIndex] ?? 0;
+    const cumulativeAmount = category.monthly.slice(0, monthIndex + 1).reduce((total, amount) => total + amount, 0);
+    categorySheet.addRow([category.name, category.budget, monthAmount, cumulativeAmount, null, null]);
+    setFormula(categorySheet, rowNumber, 5, 'IFERROR(D' + rowNumber + '/B' + rowNumber + ',0)', category.budget > 0 ? cumulativeAmount / category.budget : 0);
+    setFormula(categorySheet, rowNumber, 6, 'B' + rowNumber + '-D' + rowNumber, category.budget - cumulativeAmount);
+  });
+  styleRows(categorySheet, FIRST_DATA_ROW, Math.max(FIRST_DATA_ROW, FIRST_DATA_ROW + categorySummary.length - 1), {
+    formulaColumns: [5, 6],
+    currencyColumns: [2, 3, 4, 6],
+    percentColumns: [5],
+    wrapColumns: [1],
+  });
+  addFilter(categorySheet, 6, FIRST_DATA_ROW + categorySummary.length - 1);
+
+  const transactionSheet = createDataSheet(
+    workbook,
+    'Transaksi Bulanan',
+    'DAFTAR TRANSAKSI PADA BULAN LAPORAN',
+    'Hanya transaksi pada bulan dan tahun kegiatan yang dipilih yang ditampilkan.',
+    ['Tanggal', 'Kategori', 'Nama barang/jasa', 'Jumlah', 'Satuan', 'Harga satuan', 'Total pembelian', 'Penyedia', 'Nomor bukti', 'Komponen anggaran'],
+    [15, 24, 34, 12, 12, 18, 20, 26, 20, 34],
+  );
+  if (purchases.length > 0) {
+    purchases.forEach((purchase) => {
+      const linkedItem = activity.items.find((item) => item.id === purchase.budgetItemId);
+      const rowNumber = transactionSheet.rowCount + 1;
+      transactionSheet.addRow([
+        excelDate(purchase.purchaseDate),
+        categories.find((category) => category.id === purchase.categoryId)?.name ?? purchase.categoryId,
+        purchase.name,
+        purchase.quantity,
+        linkedItem?.unit ?? purchase.specification,
+        purchase.unitPrice,
+        null,
+        purchase.supplier,
+        purchase.reference,
+        linkedItem?.name ?? '',
+      ]);
+      setFormula(transactionSheet, rowNumber, 7, 'D' + rowNumber + '*F' + rowNumber, purchaseAmount(purchase));
+    });
+    styleRows(transactionSheet, FIRST_DATA_ROW, transactionSheet.rowCount, {
+      formulaColumns: [7],
+      currencyColumns: [6, 7],
+      numberColumns: [4],
+      dateColumns: [1],
+      wrapColumns: [2, 3, 8, 9, 10],
+    });
+    addFilter(transactionSheet, 10, transactionSheet.rowCount);
+  } else {
+    transactionSheet.addRow(['Tidak ada transaksi pembelian pada bulan laporan yang dipilih.']);
+    styleRows(transactionSheet, FIRST_DATA_ROW, FIRST_DATA_ROW, { wrapColumns: [1] });
+  }
+
+  for (const sheet of workbook.worksheets) {
+    sheet.properties.tabColor = sheet.name === 'Ringkasan Bulanan' ? palette.teal : palette.gold;
+  }
+  const output = await workbook.xlsx.writeBuffer();
+  return new Uint8Array(output);
 }
 
 export async function buildExcelWorkbook(data: WorkspaceData): Promise<Uint8Array> {
@@ -204,10 +384,20 @@ export async function buildExcelWorkbook(data: WorkspaceData): Promise<Uint8Arra
   const monthlyStart = FIRST_DATA_ROW;
   const monthlyEnd = Math.max(monthlyStart, monthlyStart + categoryRows.length - 1);
 
+  const simulationWorkspace = data.logs?.some((log) => log.actor === 'Operator Simulasi' && log.summary.includes('[DATA SIMULASI]')) ?? false;
   const summary = workbook.addWorksheet('Ringkasan');
   addInstructionSheet(workbook);
+  summary.properties.tabColor = palette.teal;
   summary.columns = [{ width: 28 }, { width: 20 }, { width: 17 }, { width: 18 }, { width: 18 }, { width: 18 }, { width: 18 }, { width: 18 }, { width: 18 }, { width: 18 }];
   addTitle(summary, 'REALITRACK — RINGKASAN ANGGARAN DAN REALISASI', `Dibuat pada ${new Date().toLocaleString('id-ID')} · Sumber: salinan workspace saat ekspor.`, 10);
+  if (simulationWorkspace) {
+    summary.mergeCells(3, 1, 3, 10);
+    summary.getCell(3, 1).value = 'DATA SIMULASI — BUKAN DATA KEUANGAN RIIL ATAU BUKTI PENGADAAN';
+    summary.getCell(3, 1).font = { name: 'Aptos', size: 9, bold: true, color: { argb: '845C1C' } };
+    summary.getCell(3, 1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: palette.goldSoft } };
+    summary.getCell(3, 1).alignment = { vertical: 'middle', indent: 1 };
+    summary.getRow(3).height = 21;
+  }
   const kpiLabels = [
     ['Jumlah kegiatan', ''],
     ['Jumlah komponen', ''],
