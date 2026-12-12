@@ -60,9 +60,19 @@ src-tauri/target/release/bundle/nsis/
 
 The app icon is generated from `public/realitrack-mark.svg` during the desktop commands and is not committed as multiple platform-specific binaries.
 
-## Automated build
+## Signed in-app updates
 
-The `.github/workflows/windows-desktop.yml` workflow validates Windows builds on pull requests and feature branches. After a push to `main` completes the full **RealiTrack Quality Gate** successfully, it builds the Windows NSIS installer from that exact tested commit and replaces the `RealiTrack-Setup.exe` asset in the rolling `desktop-latest` GitHub Release. The app's download link remains unchanged while the file is replaced for each successful main-branch update. If quality checks or the Windows build fail, the previously published installer is retained rather than replaced by an unverified build.
+The Windows app checks the configured GitHub Release manifest when it starts. If a newer signed version exists, the user sees a notice and can install it from **Pengaturan → Aplikasi Windows → Pembaruan otomatis**. A manual **Periksa Pembaruan** action is also available. The updater downloads the NSIS update bundle, verifies its Minisign signature against the public key embedded in `src-tauri/tauri.conf.json`, then launches the Windows installer. The app is closed by the updater while the installation completes.
+
+The repository stores the public key only. The matching private signing key and its password must remain in GitHub Actions Secrets named `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`; never commit or share the private key. The signing key is required by the successful-main-branch release workflow.
+
+## Automated build and publication
+
+The `.github/workflows/windows-desktop.yml` workflow validates unsigned Windows installer builds on pull requests and feature branches. After a push to `main` completes the full **RealiTrack Quality Gate** successfully, it builds a signed NSIS installer and updater bundle from that exact tested commit. It publishes the standalone `RealiTrack-Setup.exe`, the signed `RealiTrack-Update.nsis.zip` bundle, its signature file, and `latest.json` to the rolling `desktop-latest` GitHub Release.
+
+For each successful main-branch Quality Gate run, the workflow assigns a monotonically increasing patch version in the `1.2.<run number>` format. This is required because the updater compares semantic versions; publishing a different binary with the same version would not notify installed apps. The Release tag is moved only after all new assets have uploaded successfully. If checks, signing, or the Windows build fail, the previous published installer and updater manifest are retained.
+
+The first installer that includes the updater is a one-time upgrade for existing desktop users. Earlier RealiTrack installers do not contain the updater plugin or its trusted public key, so they cannot update themselves; install the new `RealiTrack-Setup.exe` once. Future versions can then be installed from within the app.
 
 ## Deliberate non-goals for this phase
 
