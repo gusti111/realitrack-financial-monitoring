@@ -57,11 +57,35 @@ The application is built with React and TypeScript. Its published GitHub Pages b
 | **Procurement records** | Track purchase date, quantity, unit, unit price, supplier, reference number, and notes. Purchases can be linked to budget components. |
 | **Realization monitoring** | Calculate linked component-level financial and physical realization from purchase records; retain manual monthly realization for months without purchase transactions. |
 | **Issue follow-up** | Record implementation issues and follow-up actions for budget components. |
-| **Periodic reports** | Review monthly, quarterly, semester, and annual summaries. Annual reports can be printed or saved as PDF through the browser. |
-| **Data export and recovery** | Export CSV data, an Excel-compatible workbook, and validated JSON workspace backups. Import a JSON backup to restore or intentionally transfer a workspace. |
+| **Periodic reports** | Review monthly, quarterly, semester, and annual summaries. Annual reports can be printed or saved as PDF through the browser. |\n| **In-app usage guide** | Follow the activity-to-procurement workflow, review a read-only sample workspace with sample purchase transactions, and download an example Excel workbook without changing the active workspace. |
+| **Data export and recovery** | Export CSV data, a formatted `.xlsx` workbook with live Excel formulas, and validated JSON workspace backups. Import a JSON backup to restore or intentionally transfer a workspace. |
 | **Workspace history** | Review a local activity log containing timestamps, actor labels, actions, and summaries. |
 | **Personalization** | Use responsive layouts, light and dark themes, and restrained interface motion with reduced-motion support. |
 | **Offline access** | Reopen the installed or previously visited PWA while offline after its application files have been cached on that device. |
+
+### In-app usage guide and example workspace
+
+Open **Panduan Penggunaan** from the sidebar to see the recommended workflow:
+
+1. Create an activity and enter its program, funding source, year, and work unit.
+2. Add budget components, planned volumes, units, and unit prices.
+3. Record purchases and link each transaction to its budget component.
+4. Enter manual monthly realization only where there is no purchase transaction for the same category and month.
+5. Review financial realization, physical progress, and the period recap.
+
+The guide contains a separate read-only sample workspace with three illustrative purchase records. The sample is not inserted into the active workspace. Use **Unduh contoh Excel** on the guide page to export the sample workbook for evaluation or training.
+
+### Excel workbook export
+
+From **Pengaturan → Ekspor laporan Excel (.xlsx)**, download a real Excel workbook with these worksheets:
+
+- **Petunjuk** and **Ringkasan** for the workbook legend, headline totals, and category/activity summaries.
+- **Data Kegiatan** and **Rincian Anggaran** for source activity and budget-component rows.
+- **Transaksi Pembelian** and **Input Bulanan** for editable source inputs. Yellow cells are inputs.
+- **Realisasi Bulanan** and **Rekapitulasi** for formula-driven monthly, quarterly, semester, and annual results. Light-blue cells contain formulas.
+- **Riwayat Aktivitas** when workspace history is available.
+
+The workbook includes formulas for planned budget, purchase totals, linked actual volume, remaining budget, physical progress, monthly realization, financial absorption, quarterly/semester totals, and annual recap. Excel is set to recalculate formulas when the workbook is opened. The file is a report copy: edits made in Excel do not synchronize back to RealiTrack. Use the JSON backup/import workflow to move or restore the application workspace.
 
 ## How data is stored
 
@@ -251,7 +275,7 @@ For portfolio demonstrations:
     ├── e2e/                 # Playwright end-to-end tests
     ├── public/              # PWA manifest, service worker, and app mark
     ├── src/
-    │   ├── components/      # Reusable interface components
+    │   ├── components/      # Reusable interface components, including the usage guide
     │   ├── data/            # Demonstration workspace data
     │   ├── lib/             # Storage, calculations, validation, and utilities
     │   ├── App.tsx          # Main application interface

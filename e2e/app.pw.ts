@@ -316,3 +316,21 @@ test('reopens the PWA offline, saves new activity data, and keeps workspaces iso
     await context.setOffline(false);
   }
 });
+
+test('shows a separate sample workspace and exports an Excel workbook without changing user data', async ({ page }) => {
+  const originalWorkspace = await page.evaluate(() => localStorage.getItem('realitrack.workspace.v1'));
+  await page.getByRole('button', { name: 'Panduan Penggunaan' }).click();
+
+  await expect(page.getByRole('heading', { name: 'Panduan penggunaan' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Alur penggunaan aplikasi' })).toBeVisible();
+  await expect(page.getByText('Monitor LED 24 inci')).toBeVisible();
+  await expect(page.getByText('INV-DEMO-003')).toBeVisible();
+
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Unduh contoh Excel' }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toMatch(/^realitrack-laporan-simulasi-.*\.xlsx$/);
+
+  const workspaceAfterExport = await page.evaluate(() => localStorage.getItem('realitrack.workspace.v1'));
+  expect(workspaceAfterExport).toBe(originalWorkspace);
+});

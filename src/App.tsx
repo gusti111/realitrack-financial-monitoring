@@ -37,6 +37,7 @@ import {
   ShoppingCart,
   History,
   Tags,
+  BookOpen,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { CATEGORY_OPTIONS, UNIT_OPTIONS, type Activity, type ActivityStatus, type ActivityLog, type BudgetCategory, type BudgetItem, type CategoryId, type PurchaseRecord, type ViewKey, type WorkspaceData } from './types';
@@ -52,6 +53,7 @@ import { buildExcelWorkbook } from './lib/excel';
 import { AuthScreen } from './components/AuthScreen';
 import { PasswordRecoveryScreen } from './components/PasswordRecoveryScreen';
 import { Dashboard, MetricCard, StatusBadge } from './components/dashboard/Dashboard';
+import { GuideView } from './components/guide/GuideView';
 
 const WINDOWS_INSTALLER_URL = 'https://github.com/gusti111/realitrack-financial-monitoring/releases/download/desktop-latest/RealiTrack-Setup.exe';
 
@@ -63,6 +65,7 @@ const NAV_ITEMS: { key: ViewKey; label: string; icon: LucideIcon; group: string 
   { key: 'purchases', label: 'Transaksi Pembelian', icon: ShoppingCart, group: 'MONITORING' },
   { key: 'monthly', label: 'Database Bulanan', icon: Database, group: 'LAPORAN' },
   { key: 'reports', label: 'Rekapitulasi', icon: FileBarChart, group: 'LAPORAN' },
+  { key: 'guide', label: 'Panduan Penggunaan', icon: BookOpen, group: 'SYSTEM' },
   { key: 'logs', label: 'Riwayat Aktivitas', icon: History, group: 'SYSTEM' },
   { key: 'settings', label: 'Pengaturan', icon: Settings, group: 'SYSTEM' },
 ];
@@ -75,6 +78,7 @@ const pageTitles: Record<ViewKey, { eyebrow: string; title: string; description:
   purchases: { eyebrow: 'MONITORING', title: 'Transaksi pembelian', description: 'Catat pembelian aktual dan hubungkan ke komponen anggaran.' },
   monthly: { eyebrow: 'DATA & REPORTING', title: 'Database bulanan', description: 'Catat dan tinjau realisasi keuangan berdasarkan kategori dan bulan.' },
   reports: { eyebrow: 'DATA & REPORTING', title: 'Rekapitulasi anggaran', description: 'Tinjau ringkasan triwulan, semester, dan akumulasi tahunan.' },
+  guide: { eyebrow: 'BANTUAN', title: 'Panduan penggunaan', description: 'Pelajari alur kerja RealiTrack melalui langkah dan data simulasi.' },
   logs: { eyebrow: 'SYSTEM', title: 'Riwayat aktivitas', description: 'Telusuri catatan perubahan data pada workspace ini.' },
   settings: { eyebrow: 'PREFERENCES', title: 'Pengaturan workspace', description: 'Atur preferensi tampilan dan kelola salinan data workspace.' },
 };
@@ -88,6 +92,7 @@ const defaultMonthly = (categories: readonly BudgetCategory[] = CATEGORY_OPTIONS
 
 function App() {
   const [data, setData] = useState<WorkspaceData>(() => loadWorkspace());
+  const guideDemoData = useMemo(() => freshDemoWorkspace(), []);
   const [recoveryBackup, setRecoveryBackup] = useState<string | null>(() => readWorkspaceRecovery());
   const [recoveryExported, setRecoveryExported] = useState(false);
   const [localSaveStatus, setLocalSaveStatus] = useState<'saving' | 'saved' | 'error'>('saving');
@@ -623,10 +628,21 @@ function App() {
     notify('Kategori berhasil dihapus.');
   };
 
-  const handleExportExcel = () => {
-    const xml = buildExcelWorkbook(data);
-    downloadFile(`realitrack-laporan-${new Date().toISOString().slice(0, 10)}.xls`, `\\uFEFF${xml}`, 'application/vnd.ms-excel;charset=utf-8');
-    notify('Workbook Excel berisi ringkasan, transaksi, database bulanan, dan rekapitulasi berhasil dibuat.');
+  const handleExportExcel = async (exportData: WorkspaceData = data, suffix = ''): Promise<void> => {
+    try {
+      const workbookBytes = await buildExcelWorkbook(exportData);
+      const stamp = new Date().toISOString().slice(0, 10);
+      const workbookBuffer = new ArrayBuffer(workbookBytes.byteLength);
+      new Uint8Array(workbookBuffer).set(workbookBytes);
+      downloadFile('realitrack-laporan' + suffix + '-' + stamp + '.xlsx', workbookBuffer, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      notify(suffix ? 'Workbook contoh Excel berhasil diunduh.' : 'Workbook Excel .xlsx dengan rumus dan beberapa lembar laporan berhasil diunduh.');
+    } catch (error) {
+      notify(error instanceof Error ? 'Ekspor Excel gagal: ' + error.message : 'Workbook Excel tidak dapat dibuat.');
+    }
+  };
+
+  const handleExportDemoExcel = () => {
+    void handleExportExcel(guideDemoData, '-simulasi');
   };
 
   const handleImport = async (file?: File) => {
@@ -875,6 +891,7 @@ function App() {
           {view === 'purchases' && selectedActivity && <PurchasesView activity={selectedActivity} categories={categories} onAdd={() => openModal({ type: 'purchase' })} onEdit={(purchase) => openModal({ type: 'purchase', purchase })} onDelete={handleDeletePurchase} />}
           {view === 'monthly' && selectedActivity && <MonthlyView activity={selectedActivity} categories={categories} onChange={handleMonthlyChange} />}
           {view === 'reports' && selectedActivity && <ReportsView activity={selectedActivity} categories={categories} />}
+          {view === 'guide' && <GuideView data={guideDemoData} onNavigate={navigate} onExportDemo={handleExportDemoExcel} />}
           {view === 'logs' && <ActivityLogView logs={data.logs ?? []} />}
           {view === 'settings' && (
             <SettingsView
@@ -891,7 +908,7 @@ function App() {
               syncStatus={syncStatus}
             />
           )}
-          {data.activities.length === 0 && view !== 'settings' && (
+          {data.activities.length === 0 && view !== 'settings' && view !== 'guide' && (
             <EmptyState onCreate={() => openModal({ type: 'activity' })} />
           )}
           <footer className="page-footer"><span>RealiTrack <b>v1.2.1</b></span><span>{cloudEnabled ? `Cloud workspace · ${syncStatus === 'saved' ? 'Perubahan tersimpan' : syncStatus === 'saving' ? 'Menyimpan perubahan' : syncStatus === 'error' ? 'Perlu pemeriksaan sinkronisasi' : 'Memuat data'}` : `Local workspace · ${recoveryBackup !== null ? 'Pemulihan diperlukan; penyimpanan dijeda' : localSaveStatus === 'error' ? 'Perubahan belum tersimpan' : 'Tersimpan di perangkat ini'}`}</span></footer>
@@ -1122,7 +1139,7 @@ function ReportsView({ activity, categories: categoryOptions }: { activity: Acti
   </>;
 }
 
-function SettingsView({ activityCount, itemCount, darkMode, onTheme, onExportJson, onExportCsv, onExportExcel, onImport, onReset, storageMode, syncStatus }: { activityCount: number; itemCount: number; darkMode: boolean; onTheme: () => void; onExportJson: () => void; onExportCsv: () => void; onExportExcel: () => void; onImport: () => void; onReset: () => void; storageMode: string; syncStatus: 'local' | 'loading' | 'saving' | 'saved' | 'error' }) {
+function SettingsView({ activityCount, itemCount, darkMode, onTheme, onExportJson, onExportCsv, onExportExcel, onImport, onReset, storageMode, syncStatus }: { activityCount: number; itemCount: number; darkMode: boolean; onTheme: () => void; onExportJson: () => void; onExportCsv: () => void; onExportExcel: () => void | Promise<void>; onImport: () => void; onReset: () => void; storageMode: string; syncStatus: 'local' | 'loading' | 'saving' | 'saved' | 'error' }) {
   return <div className="settings-layout">
     <section className="panel settings-panel"><div className="settings-section-head"><div><h3>Aplikasi Windows</h3><p>Pasang RealiTrack sebagai aplikasi desktop yang dapat dibuka tanpa browser.</p></div><div className="settings-icon"><Download size={18} /></div></div>
       <div className="settings-row"><div><strong>Installer RealiTrack (.exe)</strong><span>Unduh installer Windows yang dibangun ulang dari web app terbaru setelah pemeriksaan GitHub Actions berhasil. Koneksi internet diperlukan untuk mengunduh file.</span></div><a
@@ -1147,7 +1164,7 @@ function SettingsView({ activityCount, itemCount, darkMode, onTheme, onExportJso
       {storageMode === 'Supabase Cloud' && <div className="settings-row"><div><strong>Status sinkronisasi</strong><span>{syncStatus === 'saved' ? 'Data terakhir berhasil disimpan.' : syncStatus === 'saving' ? 'Perubahan sedang disimpan.' : syncStatus === 'error' ? 'Periksa koneksi dan konfigurasi database.' : 'Menghubungkan ke database.'}</span></div><span className={`sync-status sync-${syncStatus}`}>{syncStatus.toUpperCase()}</span></div>}
       <div className="settings-row"><div><strong>Ekspor seluruh data</strong><span>Unduh cadangan workspace dalam format JSON.</span></div><button className="button-secondary" onClick={onExportJson}><CloudDownload size={15} /> Cadangkan data</button></div>
       <div className="settings-row"><div><strong>Ekspor realisasi CSV</strong><span>Unduh data bulanan agar dapat dibuka di spreadsheet.</span></div><button className="button-secondary" onClick={onExportCsv}><FileSpreadsheet size={15} /> Ekspor CSV</button></div>
-      <div className="settings-row"><div><strong>Ekspor laporan Excel multi-sheet</strong><span>Ringkasan, realisasi, rincian pembelian per kategori, database bulanan, rekapitulasi, dan riwayat.</span></div><button className="button-secondary" onClick={onExportExcel}><FileSpreadsheet size={15} /> Ekspor Excel</button></div>
+      <div className="settings-row"><div><strong>Ekspor laporan Excel (.xlsx)</strong><span>Workbook berformat Excel asli dengan tata letak siap baca, rumus otomatis, input bulanan, transaksi, rekap, dan lembar petunjuk.</span></div><button className="button-secondary" onClick={() => void onExportExcel()}><FileSpreadsheet size={15} /> Ekspor Excel</button></div>
       <div className="settings-row"><div><strong>Impor cadangan</strong><span>Pulihkan data dari file JSON RealiTrack.</span></div><button className="button-secondary" onClick={onImport}><Upload size={15} /> Impor JSON</button></div>
     </section>
     {isLocalDemoStorage(storageMode) && (
