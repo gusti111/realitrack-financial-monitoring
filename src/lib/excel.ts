@@ -87,6 +87,85 @@ function createDataSheet(
   return sheet;
 }
 
+function uniqueWorksheetName(workbook: Workbook, preferred: string): string {
+  const invalid = /[\\/?*\\[\\]:]/g;
+  const base = String(preferred || 'Rincian')
+    .replace(invalid, ' ')
+    .replace(/\\s+/g, ' ')
+    .trim()
+    .replace(/^'+|'+$/g, '')
+    .slice(0, 31) || 'Rincian';
+  let candidate = base;
+  let sequence = 2;
+  while (workbook.worksheets.some((sheet) => sheet.name.toLowerCase() === candidate.toLowerCase())) {
+    const suffix = ' (' + sequence++ + ')';
+    candidate = base.slice(0, 31 - suffix.length).trim() + suffix;
+  }
+  return candidate;
+}
+
+function createGroupedDataSheet(
+  workbook: Workbook,
+  name: string,
+  title: string,
+  subtitle: string,
+  headers: string[],
+  widths: number[],
+  groups: Array<{ label: string; start: number; end: number }>,
+): Worksheet {
+  const sheet = workbook.addWorksheet(name);
+  sheet.columns = widths.map((width) => ({ width }));
+  addTitle(sheet, title, subtitle, headers.length);
+
+  const groupRow = sheet.getRow(4);
+  groupRow.height = 25;
+  groups.forEach((group) => {
+    if (group.end > group.start) sheet.mergeCells(4, group.start, 4, group.end);
+    const cell = sheet.getCell(4, group.start);
+    cell.value = group.label;
+    cell.font = { name: 'Aptos', size: 9, bold: true, color: { argb: palette.white } };
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: palette.teal } };
+    cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
+    cell.border = { bottom: { style: 'medium', color: { argb: palette.gold } } };
+  });
+
+  const header = sheet.addRow(headers);
+  header.height = 38;
+  header.eachCell((cell) => {
+    cell.font = { name: 'Aptos', size: 9, bold: true, color: { argb: palette.white } };
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: palette.navySoft } };
+    cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
+    cell.border = { bottom: { style: 'medium', color: { argb: palette.gold } } };
+  });
+
+  sheet.views = [{ state: 'frozen', ySplit: 5, xSplit: 4, showGridLines: false, zoomScale: 80 }];
+  sheet.pageSetup = {
+    orientation: 'landscape',
+    fitToPage: true,
+    fitToWidth: 1,
+    fitToHeight: 0,
+    paperSize: 9,
+    margins: { left: 0.25, right: 0.25, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 },
+  };
+  sheet.properties.defaultRowHeight = 21;
+  sheet.properties.tabColor = { argb: palette.teal };
+  return sheet;
+}
+
+function styleGroupedTotalRow(sheet: Worksheet, rowNumber: number, columnCount: number): void {
+  const row = sheet.getRow(rowNumber);
+  row.height = 26;
+  row.eachCell({ includeEmpty: true }, (cell, column) => {
+    cell.font = { name: 'Aptos', size: 10, bold: true, color: { argb: palette.navy } };
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: palette.green } };
+    cell.alignment = { vertical: 'middle', horizontal: column >= 5 ? 'right' : 'left', wrapText: true };
+    cell.border = { top: { style: 'medium', color: { argb: palette.teal } } };
+  });
+  for (let column = 1; column <= columnCount; column += 1) {
+    if (row.getCell(column).value === null) row.getCell(column).value = '';
+  }
+}
+
 function styleRows(
   sheet: Worksheet,
   startRow: number,
@@ -159,10 +238,10 @@ function addInstructionSheet(workbook: Workbook): void {
     ['1. Mulai dari Ringkasan', 'Lihat jumlah kegiatan, pagu, realisasi, sisa anggaran, dan serapan. Ringkasan menggunakan rumus yang terhubung ke lembar data.'],
     ['2. Data Kegiatan', 'Satu baris mewakili satu kegiatan. Kolom jumlah komponen, pagu, realisasi, sisa, serapan, dan progres fisik dihitung otomatis.'],
     ['3. Rincian Anggaran', 'Periksa setiap komponen anggaran. Pagu dihitung dari volume rencana × harga satuan. Realisasi pembelian dijumlahkan dari transaksi yang tertaut pada komponen dan tahun anggaran.'],
-    ['4. Transaksi Pembelian', 'Catat pembelian pada baris kosong berwarna kuning. Isi kode kegiatan, tanggal, kategori, ID komponen, jumlah, satuan, harga satuan, penyedia, dan bukti. Kolom total menghitung jumlah × harga satuan.'],
+    ['4. Rincian per Kategori', 'Setiap kategori memiliki lembar rincian tersendiri yang memuat transaksi dari seluruh kegiatan, subtotal jumlah, dan total pembelian. Lembar Transaksi Pembelian tetap menjadi sumber data gabungan.'],\n    ['5. Transaksi Pembelian', 'Catat pembelian pada baris kosong berwarna kuning. Isi kode kegiatan, tanggal, kategori, ID komponen, jumlah, satuan, harga satuan, penyedia, dan bukti. Kolom total menghitung jumlah × harga satuan.'],
     ['5. Input Bulanan', 'Lembar ini berisi realisasi manual yang diambil dari workspace. Kolom bulan berwarna kuning dan dapat disesuaikan jika memang digunakan sebagai input manual.'],
-    ['6. Realisasi Bulanan', 'Rumus memilih total transaksi pada bulan/kategori jika transaksi tersedia. Jika tidak ada transaksi pada bulan/kategori tersebut, rumus menggunakan angka dari Input Bulanan.'],
-    ['7. Rekapitulasi', 'Nilai triwulan, semester, total tahunan, serapan, dan sisa dihitung dari Realisasi Bulanan.'],
+    ['7. Realisasi Bulanan', 'Rumus memilih total transaksi pada bulan/kategori jika transaksi tersedia. Jika tidak ada transaksi pada bulan/kategori tersebut, rumus menggunakan angka dari Input Bulanan.'],\n    ['8. Database Bulanan', 'Matriks Januari sampai Desember per kegiatan dan kategori. Nilai setiap bulan terhubung ke Realisasi Bulanan; baris terakhir menjumlahkan realisasi seluruh kegiatan per bulan.'],
+    ['9. Rekapitulasi 3-6-12 Bulan', 'Rekap per kategori untuk Triwulan I–IV, Semester I–II, total tahunan, persentase serapan, dan sisa pagu. Semua nilai bersumber dari Realisasi Bulanan.'],
     ['Warna kuning', 'Sel input yang dapat diisi atau disesuaikan pengguna.'],
     ['Warna biru muda', 'Sel berisi rumus. Hindari menimpa rumus jika ingin perhitungan otomatis tetap berjalan.'],
     ['Warna hijau muda', 'Ringkasan atau hasil akhir.'],
@@ -311,6 +390,69 @@ export async function buildMonthlyExcelWorkbook(
     wrapColumns: [1],
   });
   addFilter(categorySheet, 6, FIRST_DATA_ROW + categorySummary.length - 1);
+
+  const categoryPurchaseSheets: Worksheet[] = [];
+  categories.forEach((category) => {
+    const sheetName = uniqueWorksheetName(workbook, 'Rincian ' + (category.short || category.name));
+    const categorySheet = createDataSheet(
+      workbook,
+      sheetName,
+      'RINCIAN BELANJA — ' + category.name.toUpperCase(),
+      'Rincian transaksi pembelian untuk kategori ini dari seluruh kegiatan pada workspace.',
+      ['Kode kegiatan', 'Nama kegiatan', 'Tahun', 'Tanggal', 'Nama barang/jasa', 'Spesifikasi', 'Jumlah', 'Satuan', 'Harga satuan', 'Total pembelian', 'Penyedia', 'Nomor bukti', 'Komponen anggaran'],
+      [20, 34, 10, 15, 32, 30, 12, 12, 18, 20, 26, 20, 34],
+    );
+    const categoryPurchases = purchases.filter(({ purchase }) => purchase.categoryId === category.id);
+    categoryPurchases.forEach(({ activity, purchase }) => {
+      const linkedItem = activity.items.find((item) => item.id === purchase.budgetItemId);
+      const rowNumber = categorySheet.rowCount + 1;
+      categorySheet.addRow([
+        activity.code,
+        activity.name,
+        activity.fiscalYear,
+        excelDate(purchase.purchaseDate),
+        purchase.name,
+        purchase.specification,
+        purchase.quantity,
+        linkedItem?.unit ?? purchase.specification,
+        purchase.unitPrice,
+        null,
+        purchase.supplier,
+        purchase.reference,
+        linkedItem?.name ?? '',
+      ]);
+      setFormula(categorySheet, rowNumber, 10, 'G' + rowNumber + '*I' + rowNumber, purchaseAmount(purchase));
+    });
+    if (categoryPurchases.length === 0) {
+      categorySheet.addRow(['', '', '', '', 'Belum ada transaksi pada kategori ini.', '', 0, '', 0, null, '', '', '']);
+    }
+    const firstCategoryRow = FIRST_DATA_ROW;
+    const categoryEndRow = categoryPurchases.length > 0
+      ? firstCategoryRow + categoryPurchases.length - 1
+      : firstCategoryRow;
+    styleRows(categorySheet, firstCategoryRow, categoryEndRow, {
+      formulaColumns: [10],
+      currencyColumns: [9, 10],
+      numberColumns: [7],
+      dateColumns: [4],
+      wrapColumns: [2, 5, 6, 11, 12, 13],
+    });
+    addFilter(categorySheet, 13, categoryEndRow);
+    const totalRow = categoryEndRow + 1;
+    categorySheet.addRow(['', '', '', '', 'TOTAL KATEGORI', '', null, '', '', null, '', '', '']);
+    const quantityTotal = categoryPurchases.reduce((sum, entry) => sum + entry.purchase.quantity, 0);
+    const purchaseTotal = categoryPurchases.reduce((sum, entry) => sum + purchaseAmount(entry.purchase), 0);
+    const quantityFormula = categoryPurchases.length > 0
+      ? 'SUM(G' + firstCategoryRow + ':G' + categoryEndRow + ')'
+      : '0';
+    const amountFormula = categoryPurchases.length > 0
+      ? 'SUM(J' + firstCategoryRow + ':J' + categoryEndRow + ')'
+      : '0';
+    setFormula(categorySheet, totalRow, 7, quantityFormula, quantityTotal);
+    setFormula(categorySheet, totalRow, 10, amountFormula, purchaseTotal);
+    styleGroupedTotalRow(categorySheet, totalRow, 13);
+    categoryPurchaseSheets.push(categorySheet);
+  });
 
   const transactionSheet = createDataSheet(
     workbook,
@@ -701,43 +843,167 @@ export async function buildExcelWorkbook(data: WorkspaceData): Promise<Uint8Arra
   });
   addFilter(monthlySheet, 20, FIRST_DATA_ROW + categoryRows.length - 1);
 
-  const recapSheet = createDataSheet(
+  const periodicHeaders = [
+    'Kode kegiatan', 'Nama kegiatan', 'Tahun', 'Kategori belanja', 'Pagu anggaran 1 tahun (Rp)',
+    'Triwulan I (Jan–Mar)', 'Triwulan II (Apr–Jun)', 'Triwulan III (Jul–Sep)', 'Triwulan IV (Okt–Des)',
+    'Semester I (Jan–Jun)', 'Semester II (Jul–Des)',
+    'Total 1 tahun (Jan–Des)', 'Serapan 1 tahun (%)', 'Sisa anggaran 1 tahun (Rp)',
+  ];
+  const periodicSheet = createGroupedDataSheet(
     workbook,
-    'Rekapitulasi',
-    'REKAPITULASI TRIWULAN, SEMESTER, DAN TAHUNAN',
-    'Periode dihitung dari total realisasi bulanan per kegiatan dan kategori.',
-    ['Kode kegiatan', 'Nama kegiatan', 'Tahun', 'Kategori', 'Pagu', 'TW I', 'TW II', 'TW III', 'TW IV', 'Semester I', 'Semester II', 'Total setahun', 'Serapan', 'Sisa'],
-    [20, 34, 10, 24, 18, 18, 18, 18, 18, 18, 18, 18, 13, 18],
+    'Rekapitulasi 3-6-12 Bulan',
+    'REKAPITULASI REALISASI KEUANGAN BERKALA',
+    'Rekap Triwulan (3 bulan), Semester (6 bulan), dan Tahunan (12 bulan). Semua angka ditarik dari Database Bulanan/Realisasi Bulanan.',
+    periodicHeaders,
+    [20, 34, 10, 24, 20, 19, 19, 19, 19, 19, 19, 20, 15, 21],
+    [
+      { label: 'IDENTITAS KEGIATAN', start: 1, end: 4 },
+      { label: 'PAGU ANGGARAN', start: 5, end: 5 },
+      { label: 'PERHITUNGAN SETIAP 3 BULAN (TRIWULAN)', start: 6, end: 9 },
+      { label: 'PERHITUNGAN SETIAP 6 BULAN (SEMESTER)', start: 10, end: 11 },
+      { label: 'PERHITUNGAN 1 TAHUN (TAHUNAN)', start: 12, end: 14 },
+    ],
   );
+  const periodicStartRow = 6;
+  const monthlyColumnNames = Array.from({ length: 12 }, (_, month) => String.fromCharCode(70 + month));
   categoryRows.forEach(({ activity, category, monthly, budget }, index) => {
-    const rowNumber = FIRST_DATA_ROW + index;
-    recapSheet.addRow([activity.code, activity.name, activity.fiscalYear, category.name, null, null, null, null, null, null, null, null, null, null]);
+    const rowNumber = periodicStartRow + index;
     const sourceRow = FIRST_DATA_ROW + index;
-    setFormula(recapSheet, rowNumber, 5, `'Realisasi Bulanan'!E${sourceRow}`, budget);
-    const monthlyColumns = Array.from({ length: 12 }, (_, month) => String.fromCharCode(70 + month));
-    const actual = monthly.map((value) => Number(value ?? 0));
-    for (let quarter = 0; quarter < 4; quarter += 1) {
-      const first = monthlyColumns[quarter * 3]!;
-      const last = monthlyColumns[quarter * 3 + 2]!;
-      setFormula(recapSheet, rowNumber, 6 + quarter, `SUM('Realisasi Bulanan'!${first}${sourceRow}:${last}${sourceRow})`, actual.slice(quarter * 3, quarter * 3 + 3).reduce((sum, value) => sum + value, 0));
+    periodicSheet.addRow([
+      activity.code, activity.name, activity.fiscalYear, category.name,
+      null, null, null, null, null, null, null, null, null, null,
+    ]);
+    setFormula(periodicSheet, rowNumber, 5, "'Realisasi Bulanan'!E" + sourceRow, budget);
+    const quarterRanges = [
+      [0, 2], [3, 5], [6, 8], [9, 11],
+    ] as const;
+    const quarterTotals = quarterRanges.map(([start, end]) =>
+      monthly.slice(start, end + 1).reduce((sum, amount) => sum + amount, 0),
+    );
+    quarterRanges.forEach(([start, end], quarter) => {
+      const firstColumn = monthlyColumnNames[start]!;
+      const lastColumn = monthlyColumnNames[end]!;
+      setFormula(
+        periodicSheet,
+        rowNumber,
+        6 + quarter,
+        "SUM('Realisasi Bulanan'!" + firstColumn + sourceRow + ':' + lastColumn + sourceRow + ')',
+        quarterTotals[quarter]!,
+      );
+    });
+    const semesterOne = monthly.slice(0, 6).reduce((sum, amount) => sum + amount, 0);
+    const semesterTwo = monthly.slice(6, 12).reduce((sum, amount) => sum + amount, 0);
+    const annualRealized = monthly.reduce((sum, amount) => sum + amount, 0);
+    setFormula(periodicSheet, rowNumber, 10, 'SUM(F' + rowNumber + ':G' + rowNumber + ')', semesterOne);
+    setFormula(periodicSheet, rowNumber, 11, 'SUM(H' + rowNumber + ':I' + rowNumber + ')', semesterTwo);
+    setFormula(periodicSheet, rowNumber, 12, 'SUM(F' + rowNumber + ':I' + rowNumber + ')', annualRealized);
+    setFormula(periodicSheet, rowNumber, 13, 'IFERROR(L' + rowNumber + '/E' + rowNumber + ',0)', budget > 0 ? annualRealized / budget : 0);
+    setFormula(periodicSheet, rowNumber, 14, 'E' + rowNumber + '-L' + rowNumber, budget - annualRealized);
+  });
+  if (categoryRows.length > 0) {
+    const periodicEndRow = periodicStartRow + categoryRows.length - 1;
+    styleRows(periodicSheet, periodicStartRow, periodicEndRow, {
+      formulaColumns: Array.from({ length: 10 }, (_, index) => index + 5),
+      currencyColumns: [5, 6, 7, 8, 9, 10, 11, 12, 14],
+      percentColumns: [13],
+      wrapColumns: [2, 4],
+    });
+    periodicSheet.autoFilter = {
+      from: { row: 5, column: 1 },
+      to: { row: periodicEndRow, column: 14 },
+    };
+    const totalRow = periodicEndRow + 1;
+    periodicSheet.addRow(['', '', '', 'TOTAL KESELURUHAN', ...Array(10).fill(null)]);
+    for (let column = 5; column <= 12; column += 1) {
+      const columnName = String.fromCharCode(64 + column);
+      const total = column === 5
+        ? categoryRows.reduce((sum, row) => sum + row.budget, 0)
+        : column === 6 ? categoryRows.reduce((sum, row) => sum + row.monthly.slice(0, 3).reduce((a, b) => a + b, 0), 0)
+        : column === 7 ? categoryRows.reduce((sum, row) => sum + row.monthly.slice(3, 6).reduce((a, b) => a + b, 0), 0)
+        : column === 8 ? categoryRows.reduce((sum, row) => sum + row.monthly.slice(6, 9).reduce((a, b) => a + b, 0), 0)
+        : column === 9 ? categoryRows.reduce((sum, row) => sum + row.monthly.slice(9, 12).reduce((a, b) => a + b, 0), 0)
+        : column === 10 ? categoryRows.reduce((sum, row) => sum + row.monthly.slice(0, 6).reduce((a, b) => a + b, 0), 0)
+        : column === 11 ? categoryRows.reduce((sum, row) => sum + row.monthly.slice(6, 12).reduce((a, b) => a + b, 0), 0)
+        : categoryRows.reduce((sum, row) => sum + row.monthly.reduce((a, b) => a + b, 0), 0);
+      setFormula(periodicSheet, totalRow, column, 'SUM(' + columnName + periodicStartRow + ':' + columnName + periodicEndRow + ')', total);
     }
-    const q1 = actual.slice(0, 3).reduce((sum, value) => sum + value, 0);
-    const q2 = actual.slice(3, 6).reduce((sum, value) => sum + value, 0);
-    const q3 = actual.slice(6, 9).reduce((sum, value) => sum + value, 0);
-    const q4 = actual.slice(9, 12).reduce((sum, value) => sum + value, 0);
-    setFormula(recapSheet, rowNumber, 10, `SUM(F${rowNumber}:G${rowNumber})`, q1 + q2);
-    setFormula(recapSheet, rowNumber, 11, `SUM(H${rowNumber}:I${rowNumber})`, q3 + q4);
-    setFormula(recapSheet, rowNumber, 12, `SUM(F${rowNumber}:I${rowNumber})`, q1 + q2 + q3 + q4);
-    setFormula(recapSheet, rowNumber, 13, `IFERROR(L${rowNumber}/E${rowNumber},0)`, budget > 0 ? (q1 + q2 + q3 + q4) / budget : 0);
-    setFormula(recapSheet, rowNumber, 14, `E${rowNumber}-L${rowNumber}`, budget - q1 - q2 - q3 - q4);
-  });
-  styleRows(recapSheet, FIRST_DATA_ROW, Math.max(FIRST_DATA_ROW, FIRST_DATA_ROW + categoryRows.length - 1), {
-    formulaColumns: Array.from({ length: 10 }, (_, index) => index + 5),
-    currencyColumns: [5, 6, 7, 8, 9, 10, 11, 12, 14],
-    percentColumns: [13],
-    wrapColumns: [2, 4],
-  });
-  addFilter(recapSheet, 14, FIRST_DATA_ROW + categoryRows.length - 1);
+    const totalBudget = categoryRows.reduce((sum, row) => sum + row.budget, 0);
+    const totalRealized = categoryRows.reduce((sum, row) => sum + row.monthly.reduce((a, b) => a + b, 0), 0);
+    setFormula(periodicSheet, totalRow, 13, 'IFERROR(L' + totalRow + '/E' + totalRow + ',0)', totalBudget > 0 ? totalRealized / totalBudget : 0);
+    setFormula(periodicSheet, totalRow, 14, 'E' + totalRow + '-L' + totalRow, totalBudget - totalRealized);
+    styleGroupedTotalRow(periodicSheet, totalRow, 14);
+  } else {
+    periodicSheet.addRow(['', '', '', 'Belum ada data kegiatan untuk direkap.', ...Array(10).fill('')]);
+  }
+
+  const monthNames = Array.from({ length: 12 }, (_, month) => formatMonth(month));
+  const databaseHeaders = [
+    'Kode kegiatan', 'Nama kegiatan', 'Tahun', 'Kategori belanja', 'Pagu anggaran 1 tahun (Rp)',
+    ...monthNames, 'Total 1 tahun (Rp)', 'Serapan 1 tahun (%)', 'Sisa anggaran (Rp)',
+  ];
+  const databaseSheet = createGroupedDataSheet(
+    workbook,
+    'Database Bulanan',
+    'DATABASE REALISASI KEUANGAN BULANAN (JANUARI–DESEMBER)',
+    'Setiap baris menunjukkan satu kategori dalam satu kegiatan. Nilai bulan, total tahunan, serapan, dan sisa terhubung dengan lembar Realisasi Bulanan.',
+    databaseHeaders,
+    [20, 34, 10, 24, 21, ...Array(12).fill(15), 20, 16, 21],
+    [
+      { label: 'IDENTITAS KEGIATAN', start: 1, end: 4 },
+      { label: 'PAGU ANGGARAN', start: 5, end: 5 },
+      { label: 'REALISASI PER BULAN', start: 6, end: 17 },
+      { label: 'REKAPITULASI TAHUNAN', start: 18, end: 20 },
+    ],
+  );
+  if (categoryRows.length > 0) {
+    categoryRows.forEach(({ activity, category, monthly, budget }, index) => {
+      const rowNumber = periodicStartRow + index;
+      const sourceRow = FIRST_DATA_ROW + index;
+      databaseSheet.addRow([
+        activity.code, activity.name, activity.fiscalYear, category.name,
+        null, ...Array(12).fill(null), null, null, null,
+      ]);
+      setFormula(databaseSheet, rowNumber, 5, "'Realisasi Bulanan'!E" + sourceRow, budget);
+      for (let month = 0; month < 12; month += 1) {
+        const sourceColumn = String.fromCharCode(70 + month);
+        setFormula(databaseSheet, rowNumber, 6 + month, "'Realisasi Bulanan'!" + sourceColumn + sourceRow, monthly[month] ?? 0);
+      }
+      const annualRealized = monthly.reduce((sum, amount) => sum + amount, 0);
+      setFormula(databaseSheet, rowNumber, 18, "'Realisasi Bulanan'!R" + sourceRow, annualRealized);
+      setFormula(databaseSheet, rowNumber, 19, "'Realisasi Bulanan'!S" + sourceRow, budget > 0 ? annualRealized / budget : 0);
+      setFormula(databaseSheet, rowNumber, 20, "'Realisasi Bulanan'!T" + sourceRow, budget - annualRealized);
+    });
+    const databaseEndRow = periodicStartRow + categoryRows.length - 1;
+    styleRows(databaseSheet, periodicStartRow, databaseEndRow, {
+      formulaColumns: Array.from({ length: 16 }, (_, index) => index + 5),
+      currencyColumns: Array.from({ length: 15 }, (_, index) => index + 5).concat([20]),
+      percentColumns: [19],
+      wrapColumns: [2, 4],
+    });
+    databaseSheet.autoFilter = {
+      from: { row: 5, column: 1 },
+      to: { row: databaseEndRow, column: 20 },
+    };
+    const totalRow = databaseEndRow + 1;
+    databaseSheet.addRow(['', '', '', 'TOTAL REALISASI PER BULAN', ...Array(16).fill(null)]);
+    const totalBudget = categoryRows.reduce((sum, row) => sum + row.budget, 0);
+    const totalMonthly = Array.from({ length: 12 }, (_, month) =>
+      categoryRows.reduce((sum, row) => sum + (row.monthly[month] ?? 0), 0),
+    );
+    const totalRealized = totalMonthly.reduce((sum, amount) => sum + amount, 0);
+    setFormula(databaseSheet, totalRow, 5, 'SUM(E' + periodicStartRow + ':E' + databaseEndRow + ')', totalBudget);
+    totalMonthly.forEach((amount, month) => {
+      const column = 6 + month;
+      const columnName = String.fromCharCode(64 + column);
+      setFormula(databaseSheet, totalRow, column, 'SUM(' + columnName + periodicStartRow + ':' + columnName + databaseEndRow + ')', amount);
+    });
+    setFormula(databaseSheet, totalRow, 18, 'SUM(R' + periodicStartRow + ':R' + databaseEndRow + ')', totalRealized);
+    setFormula(databaseSheet, totalRow, 19, 'IFERROR(R' + totalRow + '/E' + totalRow + ',0)', totalBudget > 0 ? totalRealized / totalBudget : 0);
+    setFormula(databaseSheet, totalRow, 20, 'E' + totalRow + '-R' + totalRow, totalBudget - totalRealized);
+    styleGroupedTotalRow(databaseSheet, totalRow, 20);
+  } else {
+    databaseSheet.addRow(['', '', '', 'Belum ada data kegiatan untuk ditampilkan.', ...Array(16).fill('')]);
+  }
 
   if (data.logs?.length) {
     const logSheet = createDataSheet(
