@@ -110,6 +110,8 @@ A first visit from a new device or browser profile still needs an internet conne
 
 RealiTrack can also be packaged as a Windows desktop installer. The desktop build embeds the existing React application, so the installed app can open without a previous online visit.
 
+**Download for Windows:** [RealiTrack Setup (.exe)](https://github.com/gusti111/realitrack-financial-monitoring/releases/latest/download/RealiTrack-Setup.exe). The link always points to the latest published installer.
+
 The desktop version keeps the existing local-first workspace and JSON backup/import flow. It does not add cloud synchronization or a new database. Data belongs to that Windows application profile and is not automatically shared with the browser PWA or another computer. Export a JSON backup when moving data or keeping a separate copy.
 
 Build and run on Windows:
