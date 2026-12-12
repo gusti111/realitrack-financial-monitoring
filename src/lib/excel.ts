@@ -38,7 +38,7 @@ function addTitle(sheet: Worksheet, title: string, subtitle: string, columnCount
   sheet.mergeCells(1, 1, 1, columnCount);
   const titleCell = sheet.getCell(1, 1);
   titleCell.value = title;
-  titleCell.font = { name: 'Aptos Display', size: 20, bold: true, color: { argb: palette.white } };
+  titleCell.font = { name: 'Aptos', size: 20, bold: true, color: { argb: palette.white } };
   titleCell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: palette.navy } };
   titleCell.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
   titleCell.border = { bottom: { style: 'medium', color: { argb: palette.teal } } };
@@ -69,7 +69,7 @@ function createDataSheet(
   const header = sheet.addRow(headers);
   header.height = 32;
   header.eachCell((cell) => {
-    cell.font = { name: 'Arial', size: 9, bold: true, color: { argb: palette.white } };
+    cell.font = { name: 'Aptos', size: 9, bold: true, color: { argb: palette.white } };
     cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: palette.navy } };
     cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
     cell.border = { bottom: { style: 'thin', color: { argb: palette.white } } };
@@ -104,7 +104,7 @@ function styleRows(
   for (let rowNumber = startRow; rowNumber <= endRow; rowNumber += 1) {
     const row = sheet.getRow(rowNumber);
     row.eachCell({ includeEmpty: true }, (cell, column) => {
-      cell.font = { name: 'Arial', size: 9, color: { argb: '202B40' } };
+      cell.font = { name: 'Aptos', size: 9, color: { argb: '202B40' } };
       cell.alignment = {
         vertical: 'middle',
         wrapText: options.wrapColumns?.includes(column) ?? false,
@@ -172,7 +172,7 @@ function addInstructionSheet(workbook: Workbook): void {
   ];
   for (const row of rows) sheet.addRow(row);
   sheet.getRow(4).eachCell((cell) => {
-    cell.font = { name: 'Arial', size: 9, bold: true, color: { argb: palette.white } };
+    cell.font = { name: 'Aptos', size: 9, bold: true, color: { argb: palette.white } };
     cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: palette.navy } };
     cell.alignment = { vertical: 'middle', horizontal: 'center' };
   });
@@ -409,7 +409,7 @@ export async function buildExcelWorkbook(data: WorkspaceData): Promise<Uint8Arra
   for (let index = 0; index < kpiLabels.length; index += 1) {
     const column = kpiColumns[index]!;
     summary.getCell(4, column).value = kpiLabels[index]![0];
-    summary.getCell(4, column).font = { name: 'Arial', size: 9, bold: true, color: { argb: palette.blueText } };
+    summary.getCell(4, column).font = { name: 'Aptos', size: 9, bold: true, color: { argb: palette.blueText } };
     summary.getCell(4, column).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: palette.blue } };
     const activityLastRow = Math.max(FIRST_DATA_ROW, FIRST_DATA_ROW + data.activities.length - 1);
     const kpiFormulas = [
@@ -427,7 +427,7 @@ export async function buildExcelWorkbook(data: WorkspaceData): Promise<Uint8Arra
       workspaceMetrics(data).remaining,
     ];
     summary.getCell(5, column + 1).value = { formula: kpiFormulas[index]!, result: kpiResults[index]! };
-    summary.getCell(5, column + 1).font = { name: 'Arial', size: 11, bold: true, color: { argb: palette.greenText } };
+    summary.getCell(5, column + 1).font = { name: 'Aptos', size: 11, bold: true, color: { argb: palette.greenText } };
     summary.getCell(5, column + 1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: palette.green } };
     summary.getCell(5, column + 1).alignment = { horizontal: 'center', vertical: 'middle' };
   }
@@ -436,12 +436,12 @@ export async function buildExcelWorkbook(data: WorkspaceData): Promise<Uint8Arra
 
   summary.mergeCells(7, 1, 7, 5);
   summary.getCell(7, 1).value = 'REKAPITULASI PER KATEGORI';
-  summary.getCell(7, 1).font = { name: 'Arial', size: 10, bold: true, color: { argb: palette.white } };
+  summary.getCell(7, 1).font = { name: 'Aptos', size: 10, bold: true, color: { argb: palette.white } };
   summary.getCell(7, 1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: palette.navy } };
   const categoryHeader = summary.getRow(8);
   ['Kategori', 'Pagu', 'Realisasi', 'Sisa', 'Serapan'].forEach((value, index) => {
     categoryHeader.getCell(index + 1).value = value;
-    categoryHeader.getCell(index + 1).font = { name: 'Arial', size: 9, bold: true, color: { argb: palette.white } };
+    categoryHeader.getCell(index + 1).font = { name: 'Aptos', size: 9, bold: true, color: { argb: palette.white } };
     categoryHeader.getCell(index + 1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: palette.navy } };
     categoryHeader.getCell(index + 1).alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
   });
@@ -464,13 +464,13 @@ export async function buildExcelWorkbook(data: WorkspaceData): Promise<Uint8Arra
   const activityStartRow = activityHeaderRow + 1;
   summary.mergeCells(activitySectionRow, 1, activitySectionRow, 10);
   summary.getCell(activitySectionRow, 1).value = 'RINGKASAN PER KEGIATAN';
-  summary.getCell(activitySectionRow, 1).font = { name: 'Arial', size: 10, bold: true, color: { argb: palette.white } };
+  summary.getCell(activitySectionRow, 1).font = { name: 'Aptos', size: 10, bold: true, color: { argb: palette.white } };
   summary.getCell(activitySectionRow, 1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: palette.navy } };
   const activityHeaders = ['Kode kegiatan', 'Nama kegiatan', 'Tahun', 'Status', 'Jumlah komponen', 'Pagu', 'Realisasi', 'Sisa', 'Serapan', 'Progres fisik'];
   activityHeaders.forEach((value, index) => {
     const cell = summary.getCell(activityHeaderRow, index + 1);
     cell.value = value;
-    cell.font = { name: 'Arial', size: 9, bold: true, color: { argb: palette.white } };
+    cell.font = { name: 'Aptos', size: 9, bold: true, color: { argb: palette.white } };
     cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: palette.navy } };
     cell.alignment = { horizontal: 'center', vertical: 'middle', wrapText: true };
   });
@@ -499,7 +499,33 @@ export async function buildExcelWorkbook(data: WorkspaceData): Promise<Uint8Arra
     percentColumns: [9, 10],
     wrapColumns: [2],
   });
-  summary.views = [{ state: 'frozen', ySplit: 8 }];
+  const trendTitleRow = activityStartRow + data.activities.length + 3;
+  summary.mergeCells(trendTitleRow, 1, trendTitleRow, 3);
+  summary.getCell(trendTitleRow, 1).value = 'TREN REALISASI BULANAN';
+  summary.getCell(trendTitleRow, 1).font = { name: 'Aptos', size: 10, bold: true, color: { argb: palette.white } };
+  summary.getCell(trendTitleRow, 1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: palette.teal } };
+  ['Bulan', 'Realisasi', 'Tren'].forEach((label, index) => {
+    const cell = summary.getCell(trendTitleRow + 1, index + 1);
+    cell.value = label;
+    cell.font = { name: 'Aptos', size: 9, bold: true, color: { argb: palette.white } };
+    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: palette.navySoft } };
+    cell.alignment = { horizontal: 'center', vertical: 'middle' };
+  });
+  const trendValues = workspaceMetrics(data).monthly;
+  const maxTrend = Math.max(1, ...trendValues);
+  trendValues.forEach((amount, index) => {
+    const rowNumber = trendTitleRow + 2 + index;
+    summary.getCell(rowNumber, 1).value = formatMonth(index);
+    summary.getCell(rowNumber, 2).value = amount;
+    summary.getCell(rowNumber, 2).numFmt = currencyFormat;
+    summary.getCell(rowNumber, 3).value = {
+      formula: 'REPT("■",ROUND(B' + rowNumber + '/' + maxTrend + '*24,0))',
+      result: '■'.repeat(Math.max(0, Math.round((amount / maxTrend) * 24))),
+    };
+    summary.getCell(rowNumber, 3).font = { name: 'Aptos', size: 10, bold: true, color: { argb: palette.teal } };
+    summary.getCell(rowNumber, 1).font = { name: 'Aptos', size: 9, color: { argb: palette.ink } };
+  });
+  summary.views = [{ state: 'frozen', ySplit: 8, showGridLines: false, zoomScale: 90 }];
   summary.pageSetup = { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
 
   const activitySheet = createDataSheet(
@@ -746,9 +772,17 @@ export async function buildExcelWorkbook(data: WorkspaceData): Promise<Uint8Arra
   summary.getRow(5).height = 30;
   summary.getRow(5).eachCell((cell) => {
     cell.alignment = { horizontal: 'center', vertical: 'middle' };
-    cell.font = { name: 'Arial', size: 11, bold: true, color: { argb: palette.greenText } };
+    cell.font = { name: 'Aptos', size: 11, bold: true, color: { argb: palette.greenText } };
     cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: palette.green } };
   });
+
+  for (const sheet of workbook.worksheets) {
+    sheet.views = (sheet.views ?? []).map((view) => ({ ...view, showGridLines: false, zoomScale: view.zoomScale ?? 90 }));
+    if (!sheet.properties.tabColor) sheet.properties.tabColor = palette.blueText;
+    sheet.headerFooter = {
+      oddFooter: '&LRealiTrack | Laporan anggaran dan realisasi&RHalaman &P dari &N',
+    };
+  }
 
   const output = await workbook.xlsx.writeBuffer();
   return new Uint8Array(output);
