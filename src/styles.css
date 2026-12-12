@@ -1658,3 +1658,49 @@ a:focus-visible,
     justify-content: center;
   }
 }
+
+
+/* In-app updater status for the Windows desktop build. */
+.desktop-updater-row {
+  align-items: center;
+}
+.desktop-updater-copy {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 5px;
+}
+.desktop-updater-copy strong {
+  color: var(--ink);
+  font-size: 12px;
+}
+.desktop-updater-copy > span {
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.desktop-update-progress {
+  display: block;
+  width: min(100%, 300px);
+  height: 6px;
+  overflow: hidden;
+  margin-top: 4px;
+  border-radius: 20px;
+  background: var(--surface-soft);
+}
+.desktop-update-progress i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--blue);
+  transition: width .18s ease;
+}
+@media (max-width: 700px) {
+  .desktop-updater-row {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .desktop-updater-row > button {
+    align-self: flex-start;
+  }
+}
