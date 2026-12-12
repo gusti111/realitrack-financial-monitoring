@@ -1,4 +1,4 @@
-import ExcelJS, { type Worksheet, type Workbook } from 'exceljs-community';
+import { Workbook, type Worksheet } from 'exceljs-community';
 import { activityMetrics, categoryMetrics, itemActualVolume, itemBudget, itemRealizedAmount, purchaseAmount, workspaceCategoryMetrics, workspaceMetrics } from './metrics';
 import { getWorkspaceCategories } from './storage';
 import { formatMonth } from './format';
