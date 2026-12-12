@@ -128,6 +128,10 @@ describe('purchase and category validation', () => {
     expect(validatePurchaseRecordInput(linkedPurchase, activity)).toContain('Satuan transaksi harus sama');
   });
 
+  it('rejects new purchases that do not select a budget component', () => {
+    expect(validatePurchaseRecordInput({ ...purchase, budgetItemId: '' }, activity)).toContain('Pilih komponen anggaran');
+  });
+
   it('rejects purchase records that point to a category mismatch', () => {
     expect(validatePurchaseRecordInput({ ...purchase, categoryId: 'paper' }, activity)).toContain('tidak cocok');
   });
