@@ -19,10 +19,18 @@ describe('Excel workbook export', () => {
       'Petunjuk',
       'Data Kegiatan',
       'Rincian Anggaran',
+      'Rincian ATK',
+      'Rincian Kertas',
+      'Rincian Cetak',
+      'Rincian Komputer',
+      'Rincian Perabot',
+      'Rincian Konsumsi',
+      'Rincian Perjalanan',
       'Transaksi Pembelian',
       'Input Bulanan',
       'Realisasi Bulanan',
-      'Rekapitulasi',
+      'Rekapitulasi 3-6-12 Bulan',
+      'Database Bulanan',
       'Riwayat Aktivitas',
     ]);
 
@@ -42,7 +50,7 @@ describe('Excel workbook export', () => {
       ? Array.from({ length: transactions.rowCount - 4 }, (_, index) => transactions.getCell(index + 5, 1).value)
         .filter((value) => value !== null && value !== undefined && value !== '')
       : [];
-    expect(populatedTransactions.length).toBeGreaterThanOrEqual(30);
+    expect(populatedTransactions.length).toBe(36);
     expect(transactions?.getCell(5, 6).value).toBeTruthy();
 
     const logs = workbook.getWorksheet('Riwayat Aktivitas');
