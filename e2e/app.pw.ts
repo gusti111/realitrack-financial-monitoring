@@ -30,6 +30,20 @@ test('lets a user load sample data from an empty workspace without replacing exi
   await expect(activityTable.getByText('PRG-003/2026')).toBeVisible();
 });
 
+test('does not offer sample data when the empty workspace still has saved custom categories', async ({ page }) => {
+  await page.evaluate(() => {
+    localStorage.setItem('realitrack.workspace.v1', JSON.stringify({
+      activities: [],
+      categories: [{ id: 'custom-category', name: 'Kategori Khusus', short: 'Khusus' }],
+    }));
+  });
+  await page.reload();
+
+  await expect(page.getByRole('heading', { name: 'Workspace masih kosong' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Muat data simulasi' })).toBeDisabled();
+  await expect(page.getByText(/sudah menyimpan kategori khusus atau riwayat/i)).toBeVisible();
+});
+
 test('loads the dashboard and exposes year-based summary controls', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Ringkasan anggaran' })).toBeVisible();
   await expect(page.getByLabel('Filter tahun anggaran dashboard')).toHaveValue('2026');
