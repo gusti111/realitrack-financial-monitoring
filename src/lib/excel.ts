@@ -352,7 +352,7 @@ export async function buildMonthlyExcelWorkbook(
   }
 
   for (const sheet of workbook.worksheets) {
-    sheet.properties.tabColor = sheet.name === 'Ringkasan Bulanan' ? palette.teal : palette.gold;
+    sheet.properties.tabColor = { argb: sheet.name === 'Ringkasan Bulanan' ? palette.teal : palette.gold };
   }
   const output = await workbook.xlsx.writeBuffer();
   return new Uint8Array(output);
@@ -778,7 +778,7 @@ export async function buildExcelWorkbook(data: WorkspaceData): Promise<Uint8Arra
 
   for (const sheet of workbook.worksheets) {
     sheet.views = (sheet.views ?? []).map((view) => ({ ...view, showGridLines: false, zoomScale: view.zoomScale ?? 90 }));
-    if (!sheet.properties.tabColor) sheet.properties.tabColor = palette.blueText;
+    if (!sheet.properties.tabColor) sheet.properties.tabColor = { argb: palette.blueText };
     sheet.headerFooter = {
       oddFooter: '&LRealiTrack | Laporan anggaran dan realisasi&RHalaman &P dari &N',
     };
