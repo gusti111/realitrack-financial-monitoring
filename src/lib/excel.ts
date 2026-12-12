@@ -1,12 +1,12 @@
 import ExcelJS, { type Worksheet, type Workbook } from 'exceljs-community';
-import { activityMetrics, categoryMetrics, itemActualVolume, itemBudget, itemRealizedAmount, purchaseAmount, workspaceCategoryMetrics, workspaceMetrics } from './metrics';
+import { activityMetrics, activityRealizationBreakdown, categoryMetrics, itemActualVolume, itemBudget, itemRealizedAmount, purchaseAmount, workspaceCategoryMetrics, workspaceMetrics } from './metrics';
 import { getWorkspaceCategories } from './storage';
 import { formatMonth } from './format';
 import type { Activity, BudgetCategory, WorkspaceData } from '../types';
 
 const HEADER_ROW = 4;
 const FIRST_DATA_ROW = HEADER_ROW + 1;
-const TRANSACTION_BUFFER_ROWS = 30;
+const TRANSACTION_BUFFER_ROWS = 500;
 
 const palette = {
   navy: '14283D',
@@ -74,7 +74,7 @@ function createDataSheet(
     cell.alignment = { vertical: 'middle', horizontal: 'center', wrapText: true };
     cell.border = { bottom: { style: 'thin', color: { argb: palette.white } } };
   });
-  sheet.views = [{ state: 'frozen', ySplit: HEADER_ROW }];
+  sheet.views = [{ state: 'frozen', ySplit: HEADER_ROW, xSplit: headers.length >= 10 ? 2 : 0, showGridLines: false, zoomScale: headers.length >= 10 ? 80 : 90 }];
   sheet.pageSetup = {
     orientation: 'landscape',
     fitToPage: true,
@@ -192,6 +192,8 @@ function styleRows(
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: palette.input } };
       } else if (options.formulaColumns?.includes(column)) {
         cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: palette.lightBlue } };
+      } else if (rowNumber % 2 === 0) {
+        cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: palette.stripe } };
       }
       if (options.currencyColumns?.includes(column)) cell.numFmt = currencyFormat;
       if (options.percentColumns?.includes(column)) cell.numFmt = percentFormat;
@@ -237,18 +239,21 @@ function addInstructionSheet(workbook: Workbook): void {
     ['1. Mulai dari Ringkasan', 'Lihat jumlah kegiatan, jumlah komponen, pagu, realisasi, sisa anggaran, dan tren serapan. Ringkasan menggunakan rumus yang terhubung ke lembar data.'],
     ['2. Data Kegiatan', 'Satu baris mewakili satu kegiatan. Jumlah komponen, pagu, realisasi, sisa, serapan, dan progres fisik dihitung otomatis.'],
     ['3. Rincian Anggaran', 'Periksa volume rencana, harga satuan, pagu komponen, realisasi pembelian, volume aktual, sisa pagu, dan progres fisik.'],
-    ['4. Rincian per Kategori', 'Setiap kategori memiliki lembar transaksi tersendiri yang memuat pembelian dari seluruh kegiatan, subtotal jumlah, dan total pembelian.'],
-    ['5. Transaksi Pembelian', 'Lembar gabungan transaksi aktual. Baris kuning adalah input; total pembelian dihitung otomatis dari jumlah × harga satuan.'],
-    ['6. Input Bulanan', 'Berisi realisasi manual dari workspace. Angka pembelian tidak disalin ke sini agar tidak dihitung dua kali.'],
-    ['7. Realisasi Bulanan', 'Rumus mengutamakan total transaksi untuk bulan/kategori terkait. Jika tidak ada transaksi pada bulan/kategori tersebut, rumus memakai angka dari Input Bulanan.'],
-    ['8. Database Bulanan', 'Matriks Januari–Desember untuk setiap kombinasi kegiatan dan kategori. Nilai bulanan terhubung ke Realisasi Bulanan dan baris terakhir menjumlahkan seluruh kegiatan.'],
-    ['9. Rekapitulasi 3-6-12 Bulan', 'Rekap per kegiatan dan kategori untuk Triwulan I–IV, Semester I–II, total tahunan, persentase serapan, dan sisa pagu.'],
+    ['4. Transaksi Pembelian', 'Ini adalah lembar sumber transaksi utama pada salinan workbook. Untuk transaksi baru, isi kode kegiatan, tanggal, ID komponen, nama barang/jasa, jumlah, harga satuan, penyedia, dan bukti. Kategori, nama komponen, satuan, serta total dihitung atau ditarik dari komponen yang dipilih. Transaksi baru harus tertaut ke komponen.'],
+    ['5. Rincian per Kategori', 'Setiap lembar kategori merupakan tampilan formula yang membaca Transaksi Pembelian. Perubahan transaksi yang ada akan tercermin di sini; baris transaksi baru dapat muncul selama masih dalam kapasitas input yang disediakan.'],
+    ['6. Rincian Tidak Teralokasi', 'Menampilkan transaksi lama yang belum tertaut serta realisasi manual kategori-bulan. Nilai yang dihitung di lembar ini menjelaskan selisih antara total realisasi dan jumlah pembelian yang tertaut pada Rincian Anggaran.'],
+    ['7. Input Bulanan', 'Berisi realisasi manual dari workspace. Nilai ini hanya menjadi fallback apabila tidak ada transaksi valid pada kategori dan bulan yang sama.'],
+    ['8. Realisasi Bulanan', 'Rumus mengutamakan transaksi dengan jumlah lebih dari nol pada bulan/kategori terkait. Baris transaksi yang belum lengkap atau jumlahnya nol tidak menonaktifkan realisasi manual.'],
+    ['9. Database Bulanan', 'Matriks Januari–Desember untuk setiap kombinasi kegiatan dan kategori. Nilai bulanan terhubung ke Realisasi Bulanan dan baris terakhir menjumlahkan seluruh kegiatan.'],
+    ['10. Rekapitulasi 3-6-12 Bulan', 'Rekap per kegiatan dan kategori untuk Triwulan I–IV, Semester I–II, total tahunan, persentase serapan, dan sisa pagu.'],
     ['Warna kuning', 'Sel input yang dapat diisi atau disesuaikan pengguna.'],
     ['Warna biru muda', 'Sel rumus. Hindari menimpa rumus bila ingin perhitungan otomatis tetap berjalan.'],
     ['Warna hijau muda', 'Ringkasan atau hasil total.'],
     ['Referensi struktur', 'Pola Database Bulanan dan Rekapitulasi Triwulan/Semester/Tahunan mengadaptasi REALKU — Apriyandi04/WEB-Realisasi_Keuangan. Model data dan rumus tetap mengikuti RealiTrack.'],
     ['Penting', 'File Excel adalah salinan laporan. Perubahan di workbook tidak otomatis dikirim kembali ke aplikasi. Gunakan ekspor JSON untuk mencadangkan dan memulihkan workspace.'],
-    ['Kapasitas transaksi', `Disediakan ${TRANSACTION_BUFFER_ROWS} baris input transaksi tambahan. Bila perlu lebih banyak, salin rumus dan format pada kolom Total ke baris berikutnya.`],
+    ['Kapasitas transaksi', `Disediakan ${TRANSACTION_BUFFER_ROWS} baris input transaksi tambahan dan kapasitas tampilan per kategori yang mengikuti lembar sumber. Jika kapasitas transaksi perlu ditambah, sisipkan baris di dalam rentang input utama agar rumus, validasi, dan referensi rentang ikut menyesuaikan.`],
+    ['Jenis workbook', 'Workbook tahunan adalah salinan kerja mandiri pada saat ekspor. Transaksi Pembelian dan Input Bulanan dapat diedit di Excel, tetapi perubahan tidak dikirim kembali ke aplikasi. Ekspor bulanan adalah SNAPSHOT satu periode, bukan template dinamis.'],
+    ['Aturan rekonsiliasi', 'Total realisasi terdiri dari pembelian tertaut, transaksi lama yang belum tertaut, dan realisasi manual fallback. Jumlah pembelian tertaut ada di Rincian Anggaran; komponen yang belum tertaut dan manual dijelaskan di Rincian Tidak Teralokasi. Nilai manual pada kategori-bulan yang sudah memiliki transaksi tidak dihitung dua kali.'],
     ['Catatan perhitungan', 'Realisasi fisik adalah rata-rata sederhana persentase volume setiap komponen, sesuai perhitungan aplikasi. Periksa kembali aturan pelaporan instansi sebelum digunakan untuk keperluan resmi.'],
   ];
   for (const row of rows) sheet.addRow(row);
@@ -309,7 +314,7 @@ export async function buildMonthlyExcelWorkbook(
   addTitle(
     summary,
     'REALITRACK | LAPORAN REALISASI BULANAN',
-    'Ringkasan realisasi keuangan dan transaksi pembelian untuk satu periode laporan.',
+    'SNAPSHOT satu periode — salinan data pada saat ekspor, bukan template kerja dinamis.',
     10,
   );
   summary.addRow(['Nama kegiatan', activity.name, 'Bulan laporan', formatMonth(monthIndex)]);
@@ -361,7 +366,7 @@ export async function buildMonthlyExcelWorkbook(
   summary.getCell(10, 1).font = { name: 'Aptos', size: 10, bold: true, color: { argb: palette.white } };
   summary.getCell(10, 1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: palette.teal } };
   summary.mergeCells(11, 1, 11, 10);
-  summary.getCell(11, 1).value = 'Realisasi kumulatif menghitung Januari sampai ' + formatMonth(monthIndex) + ' tahun ' + activity.fiscalYear + '. Nilai transaksi berasal dari pembelian yang tercatat; realisasi manual tetap ditampilkan bila tidak ada transaksi pada kategori dan bulan terkait.';
+  summary.getCell(11, 1).value = 'SNAPSHOT: realisasi kumulatif menghitung Januari sampai ' + formatMonth(monthIndex) + ' tahun ' + activity.fiscalYear + '. Nilai transaksi berasal dari pembelian pada saat ekspor; realisasi manual menjadi fallback hanya bila tidak ada transaksi pada kategori-bulan yang sama. Perubahan workbook tidak memperbarui aplikasi.';
   summary.getCell(11, 1).font = { name: 'Aptos', size: 10, color: { argb: palette.muted } };
   summary.getCell(11, 1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: palette.blue } };
   summary.getCell(11, 1).alignment = { vertical: 'middle', wrapText: true };
@@ -430,6 +435,57 @@ export async function buildMonthlyExcelWorkbook(
   } else {
     transactionSheet.addRow(['Tidak ada transaksi pembelian pada bulan laporan yang dipilih.']);
     styleRows(transactionSheet, FIRST_DATA_ROW, FIRST_DATA_ROW, { wrapColumns: [1] });
+  }
+
+  const unallocatedMonthlySheet = createDataSheet(
+    workbook,
+    'Realisasi Tidak Teralokasi',
+    'RINCIAN SUMBER REALISASI YANG BELUM TERTAUT',
+    'Snapshot sumber untuk bulan laporan: realisasi manual fallback, transaksi lama tanpa komponen, serta nilai manual yang tidak dihitung karena sudah ada transaksi.',
+    ['Kategori', 'Sumber', 'Tanggal', 'Nama barang/jasa / catatan', 'Jumlah', 'Satuan', 'Harga satuan', 'Nilai (Rp)', 'Status perhitungan', 'Nomor bukti'],
+    [28, 30, 15, 42, 12, 12, 18, 20, 30, 22],
+  );
+  const unallocatedRows: Array<[string, string, Date | string, string, number | string, string, number | string, number, string, string]> = [];
+  const monthHasPurchase = (categoryId: string) => purchases.some((purchase) =>
+    purchase.categoryId === categoryId && purchase.quantity > 0
+    && new Date(purchase.purchaseDate + 'T00:00:00').getFullYear() === activity.fiscalYear
+    && new Date(purchase.purchaseDate + 'T00:00:00').getMonth() === monthIndex,
+  );
+  for (const category of categorySummary) {
+    const rawManual = activity.manualMonthlyRealization?.[category.categoryId]?.[monthIndex]
+      ?? activity.monthlyRealization[category.categoryId]?.[monthIndex] ?? 0;
+    const hasPurchase = monthHasPurchase(category.categoryId);
+    if (rawManual > 0) {
+      unallocatedRows.push([
+        category.name, 'Input manual kategori-bulan', '', 'Input manual pada bulan laporan',
+        '', '', '', hasPurchase ? 0 : rawManual,
+        hasPurchase ? 'Tidak dihitung — ada transaksi' : 'Dihitung sebagai fallback',
+        '',
+      ]);
+    }
+  }
+  purchases.filter((purchase) => {
+    const date = new Date(purchase.purchaseDate + 'T00:00:00');
+    const linked = activity.items.some((item) => item.id === purchase.budgetItemId && item.categoryId === purchase.categoryId);
+    return !linked && purchase.quantity > 0 && !Number.isNaN(date.getTime())
+      && date.getFullYear() === activity.fiscalYear && date.getMonth() === monthIndex;
+  }).forEach((purchase) => {
+    unallocatedRows.push([
+      categories.find((entry) => entry.id === purchase.categoryId)?.name ?? purchase.categoryId,
+      'Transaksi lama belum tertaut', excelDate(purchase.purchaseDate), purchase.name,
+      purchase.quantity, purchase.specification, purchase.unitPrice, purchaseAmount(purchase),
+      'Dihitung — perlu ditautkan ke komponen', purchase.reference,
+    ]);
+  });
+  if (unallocatedRows.length > 0) {
+    unallocatedRows.forEach((row) => unallocatedMonthlySheet.addRow(row));
+    styleRows(unallocatedMonthlySheet, FIRST_DATA_ROW, unallocatedMonthlySheet.rowCount, {
+      currencyColumns: [7, 8], numberColumns: [5], dateColumns: [3], wrapColumns: [1, 2, 4, 9, 10],
+    });
+    addFilter(unallocatedMonthlySheet, 10, unallocatedMonthlySheet.rowCount);
+  } else {
+    unallocatedMonthlySheet.addRow(['Tidak ada realisasi manual atau transaksi yang belum tertaut pada periode ini.']);
+    styleRows(unallocatedMonthlySheet, FIRST_DATA_ROW, FIRST_DATA_ROW, { wrapColumns: [1] });
   }
 
   for (const sheet of workbook.worksheets) {
@@ -659,11 +715,11 @@ export async function buildExcelWorkbook(data: WorkspaceData): Promise<Uint8Arra
     const quantityRange = `'Transaksi Pembelian'!$H$${FIRST_DATA_ROW}:$H$${purchaseEnd}`;
     const totalRange = `'Transaksi Pembelian'!$K$${FIRST_DATA_ROW}:$K$${purchaseEnd}`;
     const dateCriteria = `${dateRange},">="&DATE($B${rowNumber},1,1),${dateRange},"<"&DATE($B${rowNumber}+1,1,1)`;
-    const countFormula = `COUNTIFS(${activityRange},$A${rowNumber},${itemRange},$F${rowNumber},${dateCriteria})`;
+    const countFormula = `COUNTIFS(${activityRange},$A${rowNumber},${itemRange},$F${rowNumber},${dateCriteria},${quantityRange},">0")`;
     const manualVolume = itemActualVolume(activity, item);
     setFormula(detailSheet, rowNumber, 13, `J${rowNumber}*L${rowNumber}`, itemBudget(item));
     setFormula(detailSheet, rowNumber, 14, `IF(${countFormula}>0,SUMIFS(${quantityRange},${activityRange},$A${rowNumber},${itemRange},$F${rowNumber},${dateCriteria}),${manualVolume})`, manualVolume);
-    setFormula(detailSheet, rowNumber, 15, `SUMIFS(${totalRange},${activityRange},$A${rowNumber},${itemRange},$F${rowNumber},${dateCriteria})`, itemRealizedAmount(activity, item));
+    setFormula(detailSheet, rowNumber, 15, `SUMIFS(${totalRange},${activityRange},$A${rowNumber},${itemRange},$F${rowNumber},${dateCriteria},${quantityRange},">0")`, itemRealizedAmount(activity, item));
     setFormula(detailSheet, rowNumber, 16, `M${rowNumber}-O${rowNumber}`, itemBudget(item) - itemRealizedAmount(activity, item));
     setFormula(detailSheet, rowNumber, 17, `IFERROR(N${rowNumber}/J${rowNumber},0)`, item.plannedVolume > 0 ? manualVolume / item.plannedVolume : 0);
   });
@@ -688,35 +744,44 @@ export async function buildExcelWorkbook(data: WorkspaceData): Promise<Uint8Arra
       [20, 34, 10, 15, 32, 30, 12, 12, 18, 20, 26, 20, 34],
     );
     const categoryPurchases = purchases.filter(({ purchase }) => purchase.categoryId === category.id);
-    categoryPurchases.forEach(({ activity, purchase }) => {
-      const linkedItem = activity.items.find((item) => item.id === purchase.budgetItemId);
-      const rowNumber = categorySheet.rowCount + 1;
-      categorySheet.addRow([
-        activity.code,
-        activity.name,
-        activity.fiscalYear,
-        excelDate(purchase.purchaseDate),
-        purchase.name,
-        purchase.specification,
-        purchase.quantity,
-        linkedItem?.unit ?? purchase.specification,
-        purchase.unitPrice,
-        null,
-        purchase.supplier,
-        purchase.reference,
-        linkedItem?.name ?? '',
-      ]);
-      setFormula(categorySheet, rowNumber, 10, 'G' + rowNumber + '*I' + rowNumber, purchaseAmount(purchase));
-    });
-    if (categoryPurchases.length === 0) {
-      categorySheet.addRow(['', '', '', '', 'Belum ada transaksi pada kategori ini.', '', 0, '', 0, null, '', '', '']);
-    }
     const firstCategoryRow = FIRST_DATA_ROW;
-    const categoryEndRow = categoryPurchases.length > 0
-      ? firstCategoryRow + categoryPurchases.length - 1
-      : firstCategoryRow;
+    const categoryRowCapacity = categoryPurchases.length + TRANSACTION_BUFFER_ROWS;
+    const categoryEndRow = firstCategoryRow + categoryRowCapacity - 1;
+    const escapedCategoryName = category.name.replace(/"/g, '""');
+    const categoryRange = `'Transaksi Pembelian'!$C${FIRST_DATA_ROW}:$C${purchaseEnd}`;
+    const aggregateIndex = (rowNumber: number) =>
+      `AGGREGATE(15,6,(ROW(${categoryRange})-ROW('Transaksi Pembelian'!$C${FIRST_DATA_ROW})+1)/(${categoryRange}="${escapedCategoryName}"),ROWS($A${FIRST_DATA_ROW}:A${rowNumber}))`;
+    const masterValue = (column: string, rowNumber: number) =>
+      `IFERROR(INDEX('Transaksi Pembelian'!${column}${FIRST_DATA_ROW}:${column}${purchaseEnd},${aggregateIndex(rowNumber)}),"")`;
+    for (let index = 0; index < categoryRowCapacity; index += 1) {
+      const rowNumber = categorySheet.rowCount + 1;
+      const entry = categoryPurchases[index];
+      const linkedItem = entry?.activity.items.find((item) => item.id === entry.purchase.budgetItemId);
+      const results: Array<string | number | Date> = entry
+        ? [
+            entry.activity.code, entry.activity.name, entry.activity.fiscalYear,
+            excelDate(entry.purchase.purchaseDate), entry.purchase.name, entry.purchase.specification,
+            entry.purchase.quantity, linkedItem?.unit ?? entry.purchase.specification,
+            entry.purchase.unitPrice, purchaseAmount(entry.purchase), entry.purchase.supplier,
+            entry.purchase.reference, linkedItem?.name ?? '',
+          ]
+        : Array(13).fill('') as string[];
+      categorySheet.addRow(Array(13).fill(null));
+      const formulas = [
+        masterValue('A', rowNumber),
+        `IF($A${rowNumber}="","",IFERROR(INDEX('Data Kegiatan'!$C${FIRST_DATA_ROW}:$C${FIRST_DATA_ROW + data.activities.length - 1},MATCH($A${rowNumber},'Data Kegiatan'!$A${FIRST_DATA_ROW}:$A${FIRST_DATA_ROW + data.activities.length - 1},0)),""))`,
+        `IF($A${rowNumber}="","",IFERROR(INDEX('Data Kegiatan'!$B${FIRST_DATA_ROW}:$B${FIRST_DATA_ROW + data.activities.length - 1},MATCH($A${rowNumber},'Data Kegiatan'!$A${FIRST_DATA_ROW}:$A${FIRST_DATA_ROW + data.activities.length - 1},0)),""))`,
+        masterValue('B', rowNumber), masterValue('F', rowNumber), masterValue('G', rowNumber),
+        masterValue('H', rowNumber), masterValue('I', rowNumber), masterValue('J', rowNumber),
+        masterValue('K', rowNumber), masterValue('L', rowNumber), masterValue('M', rowNumber),
+        masterValue('E', rowNumber),
+      ];
+      formulas.forEach((formula, columnIndex) => {
+        setFormula(categorySheet, rowNumber, columnIndex + 1, formula, results[columnIndex] ?? '');
+      });
+    }
     styleRows(categorySheet, firstCategoryRow, categoryEndRow, {
-      formulaColumns: [10],
+      formulaColumns: Array.from({ length: 13 }, (_, index) => index + 1),
       currencyColumns: [9, 10],
       numberColumns: [7],
       dateColumns: [4],
@@ -727,14 +792,8 @@ export async function buildExcelWorkbook(data: WorkspaceData): Promise<Uint8Arra
     categorySheet.addRow(['', '', '', '', 'TOTAL KATEGORI', '', null, '', '', null, '', '', '']);
     const quantityTotal = categoryPurchases.reduce((sum, entry) => sum + entry.purchase.quantity, 0);
     const purchaseTotal = categoryPurchases.reduce((sum, entry) => sum + purchaseAmount(entry.purchase), 0);
-    const quantityFormula = categoryPurchases.length > 0
-      ? 'SUM(G' + firstCategoryRow + ':G' + categoryEndRow + ')'
-      : '0';
-    const amountFormula = categoryPurchases.length > 0
-      ? 'SUM(J' + firstCategoryRow + ':J' + categoryEndRow + ')'
-      : '0';
-    setFormula(categorySheet, totalRow, 7, quantityFormula, quantityTotal);
-    setFormula(categorySheet, totalRow, 10, amountFormula, purchaseTotal);
+    setFormula(categorySheet, totalRow, 7, `SUM(G${firstCategoryRow}:G${categoryEndRow})`, quantityTotal);
+    setFormula(categorySheet, totalRow, 10, `SUM(J${firstCategoryRow}:J${categoryEndRow})`, purchaseTotal);
     styleGroupedTotalRow(categorySheet, totalRow, 13);
   });
 
@@ -762,7 +821,14 @@ export async function buildExcelWorkbook(data: WorkspaceData): Promise<Uint8Arra
     } else {
       transactionSheet.addRow(Array(14).fill(null));
     }
-    setFormula(transactionSheet, rowNumber, 11, `IF(OR(H${rowNumber}="",J${rowNumber}=""),"",H${rowNumber}*J${rowNumber})`, entry ? purchaseAmount(entry.purchase) : '');
+    if (!entry || entry.purchase.budgetItemId) {
+      const itemRange = `'Rincian Anggaran'!$F${itemStart}:$F${itemEnd}`;
+      const lookup = (sourceColumn: string) => `IFERROR(INDEX('Rincian Anggaran'!${sourceColumn}${itemStart}:${sourceColumn}${itemEnd},MATCH($D${rowNumber},${itemRange},0)),"")`;
+      setFormula(transactionSheet, rowNumber, 3, `IF($D${rowNumber}="","",${lookup('E')})`, entry ? categories.find((category) => category.id === entry.purchase.categoryId)?.name ?? '' : '');
+      setFormula(transactionSheet, rowNumber, 5, `IF($D${rowNumber}="","",${lookup('H')})`, entry ? entry.activity.items.find((item) => item.id === entry.purchase.budgetItemId)?.name ?? '' : '');
+      setFormula(transactionSheet, rowNumber, 9, `IF($D${rowNumber}="","",${lookup('K')})`, entry ? entry.activity.items.find((item) => item.id === entry.purchase.budgetItemId)?.unit ?? '' : '');
+    }
+    setFormula(transactionSheet, rowNumber, 11, `IF(OR(H${rowNumber}="",H${rowNumber}<=0,J${rowNumber}=""),"",H${rowNumber}*J${rowNumber})`, entry ? purchaseAmount(entry.purchase) : '');
   }
   styleRows(transactionSheet, FIRST_DATA_ROW, purchaseEnd, {
     inputColumns: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14],
@@ -774,7 +840,7 @@ export async function buildExcelWorkbook(data: WorkspaceData): Promise<Uint8Arra
   });
   for (let row = FIRST_DATA_ROW; row <= purchaseEnd; row += 1) {
     transactionSheet.getCell(row, 2).dataValidation = { type: 'date', operator: 'greaterThan', formulae: ['DATE(2000,1,1)'], allowBlank: true };
-    transactionSheet.getCell(row, 8).dataValidation = { type: 'decimal', operator: 'greaterThanOrEqual', formulae: [0], allowBlank: true };
+    transactionSheet.getCell(row, 8).dataValidation = { type: 'decimal', operator: 'greaterThan', formulae: [0], allowBlank: true };
     transactionSheet.getCell(row, 10).dataValidation = { type: 'decimal', operator: 'greaterThanOrEqual', formulae: [0], allowBlank: true };
   }
   addFilter(transactionSheet, 14, purchaseEnd);
@@ -826,8 +892,9 @@ export async function buildExcelWorkbook(data: WorkspaceData): Promise<Uint8Arra
       const totalRange = `'Transaksi Pembelian'!$K$${FIRST_DATA_ROW}:$K$${purchaseEnd}`;
       const startDate = `DATE($C${rowNumber},${month + 1},1)`;
       const endDate = `EDATE(${startDate},1)`;
-      const count = `COUNTIFS(${activityRange},$A${rowNumber},${categoryRange},$D${rowNumber},${dateRange},">="&${startDate},${dateRange},"<"&${endDate})`;
-      const total = `SUMIFS(${totalRange},${activityRange},$A${rowNumber},${categoryRange},$D${rowNumber},${dateRange},">="&${startDate},${dateRange},"<"&${endDate})`;
+      const quantityRange = `'Transaksi Pembelian'!$H${FIRST_DATA_ROW}:$H${purchaseEnd}`;
+      const count = `COUNTIFS(${activityRange},$A${rowNumber},${categoryRange},$D${rowNumber},${dateRange},">="&${startDate},${dateRange},"<"&${endDate},${quantityRange},">0")`;
+      const total = `SUMIFS(${totalRange},${activityRange},$A${rowNumber},${categoryRange},$D${rowNumber},${dateRange},">="&${startDate},${dateRange},"<"&${endDate},${quantityRange},">0")`;
       setFormula(monthlySheet, rowNumber, monthColumn, `IF(${count}>0,${total},'Input Bulanan'!${excelColumn}${rowNumber})`, monthly[month] ?? 0);
     }
     setFormula(monthlySheet, rowNumber, 18, `SUM(F${rowNumber}:Q${rowNumber})`, monthly.reduce((sum, amount) => sum + amount, 0));
