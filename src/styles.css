@@ -292,7 +292,9 @@ button:disabled { cursor: not-allowed; opacity: .55; }
 .empty-state { display: flex; min-height: 310px; flex-direction: column; align-items: center; justify-content: center; padding: 40px 20px; text-align: center; }
 .empty-state-icon { display: grid; width: 54px; height: 54px; margin-bottom: 14px; place-items: center; border-radius: 15px; background: var(--blue-soft); color: var(--blue); }
 .empty-state h3 { margin: 0; font: 800 16px 'Manrope', sans-serif; }
-.empty-state p { max-width: 360px; margin: 8px 0 17px; color: var(--muted); font-size: 12px; line-height: 1.6; }
+.empty-state p { max-width: 520px; margin: 8px 0 17px; color: var(--muted); font-size: 12px; line-height: 1.6; }
+.empty-state-actions { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 9px; }
+.empty-state-note { max-width: 520px; margin-top: 13px; color: var(--muted); font-size: 10px; line-height: 1.5; }
 .page-footer { display: flex; justify-content: space-between; gap: 12px; padding: 15px 2px 0; color: var(--muted); font-size: 11px; }
 .page-footer b { margin-left: 4px; color: var(--muted-strong); font-weight: 700; }
 
