@@ -1057,6 +1057,81 @@ export async function buildExcelWorkbook(data: WorkspaceData): Promise<Uint8Arra
     databaseSheet.addRow(['', '', '', 'Belum ada data kegiatan untuk ditampilkan.', ...Array(16).fill('')]);
   }
 
+  const unallocatedSheet = createDataSheet(
+    workbook,
+    'Realisasi Tidak Teralokasi',
+    'REKONSILIASI REALISASI YANG BELUM TERTAUT',
+    'Menjelaskan realisasi manual kategori-bulan dan transaksi historis yang belum cocok dengan komponen. Data ini tetap dapat masuk rekap kategori, tetapi belum menjadi realisasi pada satu komponen.',
+    ['Kode kegiatan', 'Nama kegiatan', 'Tahun', 'Bulan', 'Kategori', 'Sumber', 'Tanggal', 'Detail', 'Nilai dihitung (Rp)', 'Status perhitungan', 'Nilai manual sumber (Rp)'],
+    [20, 34, 10, 14, 24, 32, 16, 36, 20, 34, 20],
+  );
+  const unallocatedStart = FIRST_DATA_ROW;
+  const breakdowns = data.activities.map((activity) => activityRealizationBreakdown(activity, categories));
+  const manualIncludedTotal = breakdowns.reduce((sum, item) => sum + item.manualRealized, 0);
+  const unlinkedPurchaseTotal = breakdowns.reduce((sum, item) => sum + item.unlinkedPurchaseRealized, 0);
+  const rawManualTotal = breakdowns.reduce((sum, item) => sum + item.manualRealized + item.suppressedManualRealized, 0);
+  categoryRows.forEach(({ activity, category }, index) => {
+    const inputRow = FIRST_DATA_ROW + index;
+    const manualValues = activity.manualMonthlyRealization?.[category.id] ?? activity.monthlyRealization[category.id] ?? Array(12).fill(0);
+    for (let month = 0; month < 12; month += 1) {
+      const rowNumber = unallocatedSheet.rowCount + 1;
+      const inputColumn = String.fromCharCode(69 + month);
+      const activityRange = "'Transaksi Pembelian'!$A$" + FIRST_DATA_ROW + ":$A$" + purchaseEnd;
+      const categoryRange = "'Transaksi Pembelian'!$C$" + FIRST_DATA_ROW + ":$C$" + purchaseEnd;
+      const dateRange = "'Transaksi Pembelian'!$B$" + FIRST_DATA_ROW + ":$B$" + purchaseEnd;
+      const quantityRange = "'Transaksi Pembelian'!$H$" + FIRST_DATA_ROW + ":$H$" + purchaseEnd;
+      const startDate = "DATE($C" + rowNumber + "," + (month + 1) + ",1)";
+      const endDate = "EDATE(" + startDate + ",1)";
+      const countFormula = "COUNTIFS(" + activityRange + ",$A" + rowNumber + "," + categoryRange + ",$E" + rowNumber + "," + dateRange + ',">="&' + startDate + "," + dateRange + ',"<"&' + endDate + "," + quantityRange + ',">0")';
+      const hasPurchase = (activity.purchaseRecords ?? []).some((purchase) => {
+        const date = new Date(purchase.purchaseDate + 'T00:00:00');
+        return purchase.categoryId === category.id && purchase.quantity > 0 && !Number.isNaN(date.getTime())
+          && date.getFullYear() === activity.fiscalYear && date.getMonth() === month;
+      });
+      const manualValue = Number(manualValues[month] ?? 0);
+      unallocatedSheet.addRow([activity.code, activity.name, activity.fiscalYear, formatMonth(month), category.name, 'Realisasi manual kategori-bulan', '', 'Input Bulanan', null, null, null]);
+      setFormula(unallocatedSheet, rowNumber, 9, "IF(" + countFormula + ">0,0,'Input Bulanan'!" + inputColumn + inputRow + ")", hasPurchase ? 0 : manualValue);
+      setFormula(unallocatedSheet, rowNumber, 10, 'IF(' + countFormula + '>0,IF(K' + rowNumber + '>0,"Manual tidak dihitung — transaksi tersedia","Transaksi tersedia"),IF(I' + rowNumber + '>0,"Dihitung sebagai manual","Nihil"))',
+        hasPurchase ? (manualValue > 0 ? 'Manual tidak dihitung — transaksi tersedia' : 'Transaksi tersedia') : (manualValue > 0 ? 'Dihitung sebagai manual' : 'Nihil'));
+      setFormula(unallocatedSheet, rowNumber, 11, "'Input Bulanan'!" + inputColumn + inputRow, manualValue);
+    }
+  });
+  const activityLookupEnd = Math.max(FIRST_DATA_ROW, FIRST_DATA_ROW + data.activities.length - 1);
+  purchases.forEach(({ activity, purchase }, index) => {
+    const linkedItem = activity.items.find((item) => item.id === purchase.budgetItemId && item.categoryId === purchase.categoryId);
+    if (linkedItem) return;
+    const masterRow = FIRST_DATA_ROW + index;
+    const rowNumber = unallocatedSheet.rowCount + 1;
+    const source = (column: string) => "'Transaksi Pembelian'!$" + column + "$" + masterRow;
+    const nameFormula = 'IF($A' + rowNumber + '="","",IFERROR(INDEX(\'Data Kegiatan\'!$C$' + FIRST_DATA_ROW + ':$C$' + activityLookupEnd + ',MATCH($A' + rowNumber + ',\'Data Kegiatan\'!$A$' + FIRST_DATA_ROW + ':$A$' + activityLookupEnd + ',0)),""))';
+    const yearFormula = 'IF($A' + rowNumber + '="","",IFERROR(INDEX(\'Data Kegiatan\'!$B$' + FIRST_DATA_ROW + ':$B$' + activityLookupEnd + ',MATCH($A' + rowNumber + ',\'Data Kegiatan\'!$A$' + FIRST_DATA_ROW + ':$A$' + activityLookupEnd + ',0)),""))';
+    const compositeRange = "'Rincian Anggaran'!$T$" + itemStart + ":$T$" + itemEnd;
+    const invalidKey = "COUNTIF(" + compositeRange + "," + source('A') + "&\"|\"&" + source('D') + ")=0";
+    const includeFormula = "AND(" + source('H') + ">0,OR(" + source('D') + "=\"\"," + invalidKey + "))";
+    unallocatedSheet.addRow([null, null, null, null, null, 'Transaksi historis tanpa tautan komponen', null, null, null, null, null]);
+    setFormula(unallocatedSheet, rowNumber, 1, 'IF(' + includeFormula + ',' + source('A') + ',"")', activity.code);
+    setFormula(unallocatedSheet, rowNumber, 2, nameFormula, activity.name);
+    setFormula(unallocatedSheet, rowNumber, 3, yearFormula, activity.fiscalYear);
+    setFormula(unallocatedSheet, rowNumber, 4, 'IF($A' + rowNumber + '="","",TEXT(' + source('B') + ',"mmmm"))', formatMonth(new Date(purchase.purchaseDate + 'T00:00:00').getMonth()));
+    setFormula(unallocatedSheet, rowNumber, 5, 'IF($A' + rowNumber + '="","",' + source('C') + ')', categories.find((category) => category.id === purchase.categoryId)?.name ?? purchase.categoryId);
+    setFormula(unallocatedSheet, rowNumber, 7, 'IF($A' + rowNumber + '="","",' + source('B') + ')', excelDate(purchase.purchaseDate));
+    setFormula(unallocatedSheet, rowNumber, 8, 'IF($A' + rowNumber + '="","",' + source('F') + ')', purchase.name);
+    setFormula(unallocatedSheet, rowNumber, 9, 'IF(AND($A' + rowNumber + '<>"",$E' + rowNumber + '<>""),' + source('K') + ',0)', purchaseAmount(purchase));
+    setFormula(unallocatedSheet, rowNumber, 10, 'IF($A' + rowNumber + '="","",IF($E' + rowNumber + '="","Belum masuk rekap kategori — pilih komponen","Dihitung pada kategori"))',
+      'Dihitung pada kategori');
+  });
+  const unallocatedEnd = Math.max(unallocatedStart, unallocatedSheet.rowCount);
+  styleRows(unallocatedSheet, unallocatedStart, unallocatedEnd, {
+    formulaColumns: [9, 10, 11], currencyColumns: [9, 11], dateColumns: [7], wrapColumns: [2, 5, 6, 8, 10],
+  });
+  addFilter(unallocatedSheet, 11, unallocatedEnd);
+  const unallocatedTotalRow = unallocatedSheet.rowCount + 1;
+  unallocatedSheet.addRow(['', '', '', '', '', 'TOTAL REALISASI TIDAK TERTAUT', '', '', null, '', null]);
+  setFormula(unallocatedSheet, unallocatedTotalRow, 9, 'SUM(I' + unallocatedStart + ':I' + unallocatedEnd + ')', manualIncludedTotal + unlinkedPurchaseTotal);
+  setFormula(unallocatedSheet, unallocatedTotalRow, 11, 'SUM(K' + unallocatedStart + ':K' + unallocatedEnd + ')', rawManualTotal);
+  styleGroupedTotalRow(unallocatedSheet, unallocatedTotalRow, 11);
+  unallocatedSheet.pageSetup = { orientation: 'landscape', fitToPage: true, fitToWidth: 1, fitToHeight: 0 };
+
   if (data.logs?.length) {
     const logSheet = createDataSheet(
       workbook,
