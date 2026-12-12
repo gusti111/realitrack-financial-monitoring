@@ -19,10 +19,18 @@ describe('Excel workbook export', () => {
       'Petunjuk',
       'Data Kegiatan',
       'Rincian Anggaran',
+      'Rincian ATK',
+      'Rincian Kertas',
+      'Rincian Cetak',
+      'Rincian Komputer',
+      'Rincian Perabot',
+      'Rincian Konsumsi',
+      'Rincian Perjalanan',
       'Transaksi Pembelian',
       'Input Bulanan',
       'Realisasi Bulanan',
-      'Rekapitulasi',
+      'Rekapitulasi 3-6-12 Bulan',
+      'Database Bulanan',
       'Riwayat Aktivitas',
     ]);
 
@@ -42,8 +50,14 @@ describe('Excel workbook export', () => {
       ? Array.from({ length: transactions.rowCount - 4 }, (_, index) => transactions.getCell(index + 5, 1).value)
         .filter((value) => value !== null && value !== undefined && value !== '')
       : [];
-    expect(populatedTransactions.length).toBeGreaterThanOrEqual(30);
+    expect(populatedTransactions.length).toBe(36);
     expect(transactions?.getCell(5, 6).value).toBeTruthy();
+    const atkDetails = workbook.getWorksheet('Rincian ATK');
+    expect(atkDetails?.getCell(5, 1).value).toBe('PRG-001/2026');
+    expect(atkDetails?.getCell(5, 5).value).toBe('Paket alat tulis administrasi');
+    expect(atkDetails?.getCell(5, 10).value).toBeTruthy();
+    const travelDetails = workbook.getWorksheet('Rincian Perjalanan');
+    expect(travelDetails?.getCell(5, 5).value).toBeTruthy();
 
     const logs = workbook.getWorksheet('Riwayat Aktivitas');
     expect(logs?.getCell(5, 1).value).toBeTruthy();
@@ -51,6 +65,31 @@ describe('Excel workbook export', () => {
     const titleFont = workbook.getWorksheet('Ringkasan')?.getCell(1, 1).font;
     expect(titleFont?.name).toBe('Aptos');
     expect(titleFont?.size).toBeGreaterThanOrEqual(18);
+
+    const database = workbook.getWorksheet('Database Bulanan');
+    expect(database).toBeTruthy();
+    expect(database?.getCell(5, 1).value).toBe('Kode kegiatan');
+    expect(database?.getCell(5, 6).value).toBe('Januari');
+    expect(database?.getCell(5, 17).value).toBe('Desember');
+    expect(database?.getCell(6, 1).value).toBe('PRG-001/2026');
+    expect(database?.getCell(6, 4).value).toBe('Alat Tulis Kantor');
+    const januaryCell = database?.getCell(6, 6).value as { formula?: string; result?: number } | undefined;
+    expect(januaryCell?.formula).toContain("'Realisasi Bulanan'!F5");
+    expect(januaryCell?.result).toBe(350000);
+    const annualCell = database?.getCell(6, 18).value as { formula?: string; result?: number } | undefined;
+    expect(annualCell?.result).toBe(2310000);
+    expect(database?.getCell(27, 4).value).toBe('TOTAL REALISASI PER BULAN');
+
+    const periodic = workbook.getWorksheet('Rekapitulasi 3-6-12 Bulan');
+    expect(periodic).toBeTruthy();
+    expect(periodic?.getCell(4, 6).value).toBe('PERHITUNGAN SETIAP 3 BULAN (TRIWULAN)');
+    expect(periodic?.getCell(5, 6).value).toBe('Triwulan I (Jan–Mar)');
+    const q1 = periodic?.getCell(6, 6).value as { formula?: string; result?: number } | undefined;
+    expect(q1?.formula).toContain("'Realisasi Bulanan'!F5:H5");
+    expect(q1?.result).toBe(770000);
+    const yearly = periodic?.getCell(6, 12).value as { formula?: string; result?: number } | undefined;
+    expect(yearly?.result).toBe(2310000);
+
   });
 
   it('exports only the selected activity month with category recap and transaction details', async () => {
