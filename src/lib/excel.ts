@@ -138,7 +138,7 @@ function categoryRowsFor(data: WorkspaceData, categories: readonly BudgetCategor
   );
 }
 
-function addInstructionSheet(workbook: ExcelJS.Workbook): void {
+function addInstructionSheet(workbook: Workbook): void {
   const sheet = workbook.addWorksheet('Petunjuk');
   sheet.columns = [{ width: 28 }, { width: 100 }];
   addTitle(sheet, 'PETUNJUK PENGGUNAAN WORKBOOK REALITRACK', 'Workbook Excel untuk membaca, memeriksa, dan melanjutkan pencatatan anggaran serta realisasi.', 2);
@@ -180,7 +180,7 @@ function addInstructionSheet(workbook: ExcelJS.Workbook): void {
 
 export async function buildExcelWorkbook(data: WorkspaceData): Promise<Uint8Array> {
   const categories = getWorkspaceCategories(data);
-  const workbook = new ExcelJS.Workbook();
+  const workbook = new Workbook();
   workbook.creator = 'RealiTrack';
   workbook.subject = 'Laporan anggaran dan realisasi kegiatan';
   workbook.title = 'RealiTrack - Laporan Anggaran dan Realisasi';
