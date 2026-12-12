@@ -18,7 +18,7 @@ The desktop package does not replace the browser PWA. Both packages use the same
 
 ## Windows runtime and installer
 
-Download the latest published setup file from [RealiTrack Releases](https://github.com/gusti111/realitrack-financial-monitoring/releases/latest) or use the direct [RealiTrack Setup (.exe)](https://github.com/gusti111/realitrack-financial-monitoring/releases/latest/download/RealiTrack-Setup.exe) link. The same download is available in the application's **Pengaturan → Aplikasi Windows** section.
+Download the latest published setup file from [RealiTrack Releases](https://github.com/gusti111/realitrack-financial-monitoring/releases/latest) or use the direct [RealiTrack Setup (.exe)](https://github.com/gusti111/realitrack-financial-monitoring/releases/latest/download/RealiTrack-Setup.exe) link. The same download is available in the application's **Pengaturan → Aplikasi Windows** section. In the desktop app, the link opens in the system's default browser; the opener permission is scoped to this RealiTrack release URL.
 
 The Windows build produces an NSIS setup executable. It uses the system WebView2 runtime through Tauri. Supported Windows 10 and Windows 11 installations commonly already have WebView2. The configured installer uses Tauri's download-bootstrapper behavior when the runtime is missing, so a machine without WebView2 may need an internet connection during installation.
 
