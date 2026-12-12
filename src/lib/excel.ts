@@ -256,7 +256,7 @@ export async function buildMonthlyExcelWorkbook(
     { column: 3, label: 'REALISASI BULAN INI', formula: "SUM('Rincian Kategori'!C" + detailStart + ':C' + detailEnd + ')', result: monthTotal, format: currencyFormat },
     { column: 5, label: 'REALISASI KUMULATIF', formula: "SUM('Rincian Kategori'!D" + detailStart + ':D' + detailEnd + ')', result: cumulativeTotal, format: currencyFormat },
     { column: 7, label: 'SISA PAGU KUMULATIF', formula: "SUM('Rincian Kategori'!F" + detailStart + ':F' + detailEnd + ')', result: metrics.budget - cumulativeTotal, format: currencyFormat },
-    { column: 9, label: 'SERAPAN KUMULATIF', formula: "IFERROR(F8/B8,0)", result: metrics.budget > 0 ? cumulativeTotal / metrics.budget : 0, format: percentFormat },
+    { column: 9, label: 'SERAPAN KUMULATIF', formula: "IFERROR(E8/A8,0)", result: metrics.budget > 0 ? cumulativeTotal / metrics.budget : 0, format: percentFormat },
   ];
   for (const kpi of kpis) {
     summary.mergeCells(7, kpi.column, 7, kpi.column + 1);
