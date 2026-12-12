@@ -25,7 +25,8 @@
     "react-dom": "^19.3.1",
     "@supabase/supabase-js": "^2.0.0",
     "@tauri-apps/api": "2.13.0",
-    "@tauri-apps/plugin-opener": "2.7.3"
+    "@tauri-apps/plugin-opener": "2.7.3",
+    "exceljs-community": "4.6.1"
   },
   "devDependencies": {
     "@types/react": "^19.3.3",
