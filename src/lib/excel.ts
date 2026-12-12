@@ -204,9 +204,8 @@ export async function buildExcelWorkbook(data: WorkspaceData): Promise<Uint8Arra
   const monthlyStart = FIRST_DATA_ROW;
   const monthlyEnd = Math.max(monthlyStart, monthlyStart + categoryRows.length - 1);
 
-  addInstructionSheet(workbook);
-
   const summary = workbook.addWorksheet('Ringkasan');
+  addInstructionSheet(workbook);
   summary.columns = [{ width: 28 }, { width: 20 }, { width: 17 }, { width: 18 }, { width: 18 }, { width: 18 }, { width: 18 }, { width: 18 }, { width: 18 }, { width: 18 }];
   addTitle(summary, 'REALITRACK — RINGKASAN ANGGARAN DAN REALISASI', `Dibuat pada ${new Date().toLocaleString('id-ID')} · Sumber: salinan workspace saat ekspor.`, 10);
   const kpiLabels = [
@@ -372,6 +371,7 @@ export async function buildExcelWorkbook(data: WorkspaceData): Promise<Uint8Arra
     setFormula(detailSheet, rowNumber, 17, `IFERROR(N${rowNumber}/J${rowNumber},0)`, item.plannedVolume > 0 ? manualVolume / item.plannedVolume : 0);
   });
   styleRows(detailSheet, FIRST_DATA_ROW, Math.max(FIRST_DATA_ROW, FIRST_DATA_ROW + items.length - 1), {
+    inputColumns: [8, 9, 10, 11, 12, 18, 19],
     formulaColumns: [13, 14, 15, 16, 17],
     currencyColumns: [12, 13, 15, 16],
     numberColumns: [10, 14],
@@ -404,7 +404,7 @@ export async function buildExcelWorkbook(data: WorkspaceData): Promise<Uint8Arra
     } else {
       transactionSheet.addRow(Array(14).fill(null));
     }
-    setFormula(transactionSheet, rowNumber, 11, `IF(COUNTA(H${rowNumber},J${rowNumber})=0,"",H${rowNumber}*J${rowNumber})`, entry ? purchaseAmount(entry.purchase) : '');
+    setFormula(transactionSheet, rowNumber, 11, `IF(OR(H${rowNumber}="",J${rowNumber}=""),"",H${rowNumber}*J${rowNumber})`, entry ? purchaseAmount(entry.purchase) : '');
   }
   styleRows(transactionSheet, FIRST_DATA_ROW, purchaseEnd, {
     inputColumns: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14],
