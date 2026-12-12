@@ -107,6 +107,8 @@ describe('workspace import validation', () => {
     expect(isWorkspaceData(budgetOverflow)).toBe(false);
 
     const realizationOverflow = freshDemoWorkspace();
+    // Isolate manual monthly fallback from seeded demo purchases, which take precedence for matching months.
+    realizationOverflow.activities[0]!.purchaseRecords = [];
     realizationOverflow.activities[0]!.monthlyRealization.atk![0] = 5_000_000_000_000_000;
     realizationOverflow.activities[0]!.monthlyRealization.paper![0] = 5_000_000_000_000_000;
     expect(isWorkspaceData(realizationOverflow)).toBe(false);

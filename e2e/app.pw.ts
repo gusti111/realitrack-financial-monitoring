@@ -119,6 +119,18 @@ test('rejects duplicate activity codes and supports editing an activity', async 
   await expect(firstActivityRow.getByText('Selesai')).toBeVisible();
 });
 
+test('exports the selected month as a dedicated XLSX report from Database Bulanan', async ({ page }) => {
+  await page.getByRole('button', { name: 'Database Bulanan' }).click();
+  await page.getByLabel('Pilih kegiatan aktif').selectOption('act-003');
+  await expect(page.getByRole('heading', { name: 'Peningkatan Sarana dan Prasarana Kerja' })).toBeVisible();
+  await page.getByLabel('Pilih bulan laporan').selectOption('10');
+
+  const downloadPromise = page.waitForEvent('download');
+  await page.getByRole('button', { name: 'Ekspor XLSX bulanan' }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe('realitrack-realisasi-prg-003-2026-11.xlsx');
+});
+
 test('persists the selected theme across reloads and restores focus after closing a dialog', async ({ page }) => {
   await page.getByRole('button', { name: 'Pengaturan tampilan' }).click();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');

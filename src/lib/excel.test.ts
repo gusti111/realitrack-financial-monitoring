@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import ExcelJS from 'exceljs-community';
 import { freshDemoWorkspace } from '../data/demo';
-import { buildExcelWorkbook } from './excel';
+import { CATEGORY_OPTIONS } from '../types';
+import { buildExcelWorkbook, buildMonthlyExcelWorkbook } from './excel';
 
 describe('Excel workbook export', () => {
-  it('creates a real XLSX workbook with the guide, data, and formula sheets', async () => {
+  it('creates a real XLSX workbook with populated demo sheets and purchase history', async () => {
     const bytes = await buildExcelWorkbook(freshDemoWorkspace());
 
     expect(bytes[0]).toBe(0x50);
@@ -37,7 +38,52 @@ describe('Excel workbook export', () => {
     const transactions = workbook.getWorksheet('Transaksi Pembelian');
     const transactionFormula = transactions?.getCell(5, 11).value as { formula?: string } | undefined;
     expect(transactionFormula?.formula).toContain('H5*J5');
-    expect(transactions?.getCell(5, 6).value).toBe('Monitor LED 24 inci');
+    const populatedTransactions = transactions
+      ? Array.from({ length: transactions.rowCount - 4 }, (_, index) => transactions.getCell(index + 5, 1).value)
+        .filter((value) => value !== null && value !== undefined && value !== '')
+      : [];
+    expect(populatedTransactions.length).toBeGreaterThanOrEqual(30);
+    expect(transactions?.getCell(5, 6).value).toBeTruthy();
+
+    const logs = workbook.getWorksheet('Riwayat Aktivitas');
+    expect(logs?.getCell(5, 1).value).toBeTruthy();
+
+    const titleFont = workbook.getWorksheet('Ringkasan')?.getCell(1, 1).font;
+    expect(titleFont?.name).toBe('Aptos');
+    expect(titleFont?.size).toBeGreaterThanOrEqual(18);
+  });
+
+  it('exports only the selected activity month with category recap and transaction details', async () => {
+    const activity = freshDemoWorkspace().activities[2]!;
+    const bytes = await buildMonthlyExcelWorkbook(activity, CATEGORY_OPTIONS, 10);
+
+    expect(bytes[0]).toBe(0x50);
+    expect(bytes[1]).toBe(0x4b);
+
+    const workbook = new ExcelJS.Workbook();
+    await workbook.xlsx.load(bytes.buffer as ArrayBuffer);
+
+    expect(workbook.worksheets.map((sheet) => sheet.name)).toEqual([
+      'Ringkasan Bulanan',
+      'Rincian Kategori',
+      'Transaksi Bulanan',
+    ]);
+
+    const categorySheet = workbook.getWorksheet('Rincian Kategori');
+    expect(categorySheet?.getCell(5, 1).value).toBeTruthy();
+
+    const transactions = workbook.getWorksheet('Transaksi Bulanan');
+    const transactionNames = [transactions?.getCell(5, 3).value, transactions?.getCell(6, 3).value];
+    expect(transactionNames).toEqual(['Kursi kerja ergonomis', 'Pencetakan dokumen kegiatan']);
+    expect(transactions?.rowCount).toBe(6);
+    expect(workbook.getWorksheet('Ringkasan Bulanan')?.getCell(4, 2).value).toBe(activity.name);
+    const absorption = workbook.getWorksheet('Ringkasan Bulanan')?.getCell(8, 9).value as { formula?: string } | undefined;
+    expect(absorption?.formula).toBe('IFERROR(E8/A8,0)');
+  });
+
+  it('rejects a month index outside the calendar year', async () => {
+    const activity = freshDemoWorkspace().activities[0]!;
+    await expect(buildMonthlyExcelWorkbook(activity, CATEGORY_OPTIONS, 12)).rejects.toThrow(RangeError);
   });
 
   it('creates a valid minimal workbook when a workspace has no activities', async () => {
