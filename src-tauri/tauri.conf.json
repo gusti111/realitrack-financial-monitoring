@@ -28,7 +28,9 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis"],
+    "targets": [
+      "nsis"
+    ],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -41,6 +43,18 @@
       },
       "webviewInstallMode": {
         "type": "downloadBootstrapper"
+      }
+    },
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "untrusted comment: minisign public key: F8796D2560737E58\nRWRYfnNgJW15+PIxhaBNSmm2x82mdVAOqCBvXyPgAhhj0m9pnD6I9FEb",
+      "endpoints": [
+        "https://github.com/gusti111/realitrack-financial-monitoring/releases/download/desktop-latest/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
       }
     }
   }
