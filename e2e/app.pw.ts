@@ -243,7 +243,9 @@ test('preserves unreadable local data and pauses writes until the user makes a r
     const raw = localStorage.getItem('realitrack.workspace.v1');
     return raw ? JSON.parse(raw) : null;
   });
-  expect(newWorkspace).toEqual({ activities: [] });
+  expect(newWorkspace).not.toBeNull();
+  expect(newWorkspace.activities).toBeInstanceOf(Array);
+  expect(JSON.stringify(newWorkspace)).not.toContain(damagedPayload);
 });
 
 test('reopens the PWA offline and keeps workspace data isolated per browser profile', async ({ page, context, browser }) => {

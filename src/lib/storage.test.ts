@@ -204,3 +204,28 @@ describe('workspace recovery preservation', () => {
     }
   });
 });
+
+
+describe('workspace recovery when browser storage is full', () => {
+  it('keeps the damaged source available in memory when saving the recovery key fails', () => {
+    const damagedPayload = '{"activities":';
+    const values = new Map<string, string>([['realitrack.workspace.v1', damagedPayload]]);
+    vi.stubGlobal('localStorage', {
+      getItem: (key: string) => values.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        if (key === 'realitrack.workspace.recovery.v1') throw new Error('QuotaExceededError');
+        values.set(key, String(value));
+      },
+      removeItem: (key: string) => { values.delete(key); },
+    });
+
+    try {
+      expect(loadWorkspace()).toEqual({ activities: [] });
+      expect(readWorkspaceRecovery()).toBe(damagedPayload);
+      expect(values.get('realitrack.workspace.v1')).toBe(damagedPayload);
+    } finally {
+      vi.unstubAllGlobals();
+      clearWorkspaceRecovery();
+    }
+  });
+});
