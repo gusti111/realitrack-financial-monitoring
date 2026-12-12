@@ -9,7 +9,7 @@
       "identifier": "opener:allow-open-url",
       "allow": [
         {
-          "url": "https://github.com/gusti111/realitrack-financial-monitoring/releases/latest/download/RealiTrack-Setup.exe"
+          "url": "https://github.com/gusti111/realitrack-financial-monitoring/releases/download/desktop-latest/RealiTrack-Setup.exe"
         }
       ]
     }

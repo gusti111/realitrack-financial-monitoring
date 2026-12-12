@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
+import { isTauri } from '@tauri-apps/api/core';
+import { openUrl } from '@tauri-apps/plugin-opener';
 import {
   Activity as ActivityIcon,
   ArrowDownRight,
@@ -51,7 +53,7 @@ import { AuthScreen } from './components/AuthScreen';
 import { PasswordRecoveryScreen } from './components/PasswordRecoveryScreen';
 import { Dashboard, MetricCard, StatusBadge } from './components/dashboard/Dashboard';
 
-const WINDOWS_INSTALLER_URL = 'https://github.com/gusti111/realitrack-financial-monitoring/releases/latest/download/RealiTrack-Setup.exe';
+const WINDOWS_INSTALLER_URL = 'https://github.com/gusti111/realitrack-financial-monitoring/releases/download/desktop-latest/RealiTrack-Setup.exe';
 
 const NAV_ITEMS: { key: ViewKey; label: string; icon: LucideIcon; group: string }[] = [
   { key: 'dashboard', label: 'Ringkasan', icon: LayoutDashboard, group: 'WORKSPACE' },
@@ -1123,7 +1125,19 @@ function ReportsView({ activity, categories: categoryOptions }: { activity: Acti
 function SettingsView({ activityCount, itemCount, darkMode, onTheme, onExportJson, onExportCsv, onExportExcel, onImport, onReset, storageMode, syncStatus }: { activityCount: number; itemCount: number; darkMode: boolean; onTheme: () => void; onExportJson: () => void; onExportCsv: () => void; onExportExcel: () => void; onImport: () => void; onReset: () => void; storageMode: string; syncStatus: 'local' | 'loading' | 'saving' | 'saved' | 'error' }) {
   return <div className="settings-layout">
     <section className="panel settings-panel"><div className="settings-section-head"><div><h3>Aplikasi Windows</h3><p>Pasang RealiTrack sebagai aplikasi desktop yang dapat dibuka tanpa browser.</p></div><div className="settings-icon"><Download size={18} /></div></div>
-      <div className="settings-row"><div><strong>Installer RealiTrack (.exe)</strong><span>Unduh versi Windows terbaru dari GitHub Releases. Koneksi internet diperlukan untuk mengunduh file.</span></div><a className="button-primary" href={WINDOWS_INSTALLER_URL} target="_blank" rel="noopener noreferrer"><Download size={15} /> Unduh installer Windows</a></div>
+      <div className="settings-row"><div><strong>Installer RealiTrack (.exe)</strong><span>Unduh installer Windows yang dibangun ulang dari web app terbaru setelah pemeriksaan GitHub Actions berhasil. Koneksi internet diperlukan untuk mengunduh file.</span></div><a
+          className="button-primary"
+          href={WINDOWS_INSTALLER_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          onClick={(event) => {
+            if (!isTauri()) return;
+            event.preventDefault();
+            void openUrl(WINDOWS_INSTALLER_URL);
+          }}
+        >
+          <Download size={15} /> Unduh installer Windows
+        </a></div>
     </section>
     <section className="panel settings-panel"><div className="settings-section-head"><div><h3>Preferensi tampilan</h3><p>Sesuaikan tampilan workspace.</p></div><div className="settings-icon"><Sun size={18} /></div></div>
       <div className="settings-row"><div><strong>Tema aplikasi</strong><span>Pilih tampilan terang atau gelap.</span></div><button className="button-secondary" onClick={onTheme}>{darkMode ? <Sun size={15} /> : <Moon size={15} />}{darkMode ? 'Mode terang' : 'Mode gelap'}</button></div>

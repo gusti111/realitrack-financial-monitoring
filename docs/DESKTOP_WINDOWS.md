@@ -18,7 +18,7 @@ The desktop package does not replace the browser PWA. Both packages use the same
 
 ## Windows runtime and installer
 
-Download the latest published setup file from [RealiTrack Releases](https://github.com/gusti111/realitrack-financial-monitoring/releases/latest) or use the direct [RealiTrack Setup (.exe)](https://github.com/gusti111/realitrack-financial-monitoring/releases/latest/download/RealiTrack-Setup.exe) link. The same download is available in the application's **Pengaturan → Aplikasi Windows** section. In the desktop app, the link opens in the system's default browser; the opener permission is scoped to this RealiTrack release URL.
+Download the latest published setup file from [RealiTrack Releases](https://github.com/gusti111/realitrack-financial-monitoring/releases/latest) or use the direct [RealiTrack Setup (.exe)](https://github.com/gusti111/realitrack-financial-monitoring/releases/download/desktop-latest/RealiTrack-Setup.exe) link. The same download is available in the application's **Pengaturan → Aplikasi Windows** section. In the desktop app, the link opens in the system's default browser; the opener permission is scoped to this RealiTrack release URL.
 
 The Windows build produces an NSIS setup executable. It uses the system WebView2 runtime through Tauri. Supported Windows 10 and Windows 11 installations commonly already have WebView2. The configured installer uses Tauri's download-bootstrapper behavior when the runtime is missing, so a machine without WebView2 may need an internet connection during installation.
 
@@ -62,7 +62,7 @@ The app icon is generated from `public/realitrack-mark.svg` during the desktop c
 
 ## Automated build
 
-The `.github/workflows/windows-desktop.yml` workflow builds the NSIS installer on a Windows runner and uploads it as a GitHub Actions artifact for CI verification. When a release commit is pushed to `main` (commit title begins with `release:`), the workflow also publishes the installer as `RealiTrack-Setup.exe` in GitHub Releases. This keeps generated binaries out of the source repository while providing a stable download link.
+The `.github/workflows/windows-desktop.yml` workflow validates Windows builds on pull requests and feature branches. After a push to `main` completes the full **RealiTrack Quality Gate** successfully, it builds the Windows NSIS installer from that exact tested commit and replaces the `RealiTrack-Setup.exe` asset in the rolling `desktop-latest` GitHub Release. The app's download link remains unchanged while the file is replaced for each successful main-branch update. If quality checks or the Windows build fail, the previously published installer is retained rather than replaced by an unverified build.
 
 ## Deliberate non-goals for this phase
 
