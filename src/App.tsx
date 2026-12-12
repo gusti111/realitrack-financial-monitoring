@@ -1597,7 +1597,7 @@ function PurchaseModal({ activity, categories, purchase, restoreFocus, onClose, 
   const [categoryId, setCategoryId] = useState<CategoryId>(purchase?.categoryId ?? initialItem?.categoryId ?? categories[0]?.id ?? '');
   const linkedItem = activity.items.find((item) =>
     item.id === purchase?.budgetItemId && item.categoryId === purchase?.categoryId);
-  const [budgetItemId, setBudgetItemId] = useState(purchase?.budgetItemId ?? (initialItem?.categoryId === categoryId ? initialItem.id : ''));
+  const [budgetItemId, setBudgetItemId] = useState(linkedItem?.id ?? (purchase ? '' : (initialItem?.categoryId === categoryId ? initialItem.id : '')));
   const [name, setName] = useState(purchase?.name ?? linkedItem?.name ?? '');
   const [specification, setSpecification] = useState(purchase ? (purchase.budgetItemId ? linkedItem?.unit ?? purchase.specification ?? 'pcs' : purchase.specification || 'pcs') : initialItem?.unit ?? 'pcs');
   const [quantity, setQuantity] = useState(purchase?.quantity ?? 1);
