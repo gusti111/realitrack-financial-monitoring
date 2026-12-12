@@ -1732,3 +1732,73 @@ a:focus-visible,
     flex: 1 1 190px;
   }
 }
+
+
+/* Audit revision: controls for larger data tables and monthly reconciliation. */
+.table-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 12px;
+}
+.table-tools .search-field {
+  width: min(440px, 100%);
+  min-height: 38px;
+}
+.table-tools .search-field input {
+  height: 36px;
+}
+.table-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 12px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.table-pagination > div {
+  display: flex;
+  gap: 8px;
+}
+.table-pagination button:disabled {
+  cursor: not-allowed;
+  opacity: .45;
+}
+.monthly-source-status {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px 14px;
+  margin-top: 9px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.field-hint {
+  display: block;
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+@media (max-width: 760px) {
+  .table-tools {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .table-tools .search-field {
+    width: 100%;
+  }
+  .table-pagination {
+    align-items: stretch;
+    flex-direction: column;
+  }
+  .table-pagination > div button {
+    flex: 1;
+  }
+  .monthly-source-status {
+    flex-direction: column;
+    gap: 4px;
+  }
+}
