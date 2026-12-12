@@ -344,6 +344,7 @@ function App() {
       desktopUpdateRef.current = null;
       setDesktopUpdate(null);
       if (previous) await previous.close().catch(() => undefined);
+      if (!isActive()) return;
 
       const update = await checkDesktopUpdater();
       if (!isActive()) {
@@ -362,6 +363,7 @@ function App() {
         if (showNotice) notify('RealiTrack sudah menggunakan versi terbaru.');
       }
     } catch (error) {
+      if (!isActive()) return;
       const message = error instanceof Error ? error.message : 'Pemeriksaan pembaruan tidak berhasil.';
       setDesktopUpdateStatus('error');
       setDesktopUpdateMessage(`Pembaruan belum dapat diperiksa. ${message}`);
@@ -1257,7 +1259,7 @@ function SettingsView({ activityCount, itemCount, darkMode, onTheme, onExportJso
         </a></div>
       {isTauri() && <div className="settings-row desktop-updater-row">
         <div className="desktop-updater-copy">
-          <strong>Pembaruan otomatis</strong>
+          <strong>Pembaruan otomatis · versi terpasang {appVersion}</strong>
           <span>{desktopUpdateMessage}</span>
           {desktopUpdateProgress !== null && desktopUpdateStatus === 'installing' && <span className="desktop-update-progress" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={desktopUpdateProgress}><i style={{ width: `${desktopUpdateProgress}%` }} /></span>}
         </div>
