@@ -201,7 +201,7 @@ export async function buildExcelWorkbook(data: WorkspaceData): Promise<Uint8Arra
   const metricsByActivity = new Map(data.activities.map((activity) => [activity.id, activityMetrics(activity, categories)]));
   const itemStart = FIRST_DATA_ROW;
   const itemEnd = Math.max(itemStart, itemStart + items.length - 1);
-  const purchaseRowCount = Math.max(TRANSACTION_BUFFER_ROWS, purchases.length + 10);
+  const purchaseRowCount = purchases.length + TRANSACTION_BUFFER_ROWS;
   const purchaseEnd = FIRST_DATA_ROW + purchaseRowCount - 1;
   const monthlyStart = FIRST_DATA_ROW;
   const monthlyEnd = Math.max(monthlyStart, monthlyStart + categoryRows.length - 1);
@@ -414,7 +414,7 @@ export async function buildExcelWorkbook(data: WorkspaceData): Promise<Uint8Arra
     wrapColumns: [5, 6, 7, 14],
   });
   for (let row = FIRST_DATA_ROW; row <= purchaseEnd; row += 1) {
-    transactionSheet.getCell(row, 2).dataValidation = { type: 'date', operator: 'greaterThan', formulae: [new Date('2000-01-01T00:00:00.000Z')], allowBlank: true };
+    transactionSheet.getCell(row, 2).dataValidation = { type: 'date', operator: 'greaterThan', formulae: ['DATE(2000,1,1)'], allowBlank: true };
     transactionSheet.getCell(row, 8).dataValidation = { type: 'decimal', operator: 'greaterThanOrEqual', formulae: [0], allowBlank: true };
     transactionSheet.getCell(row, 10).dataValidation = { type: 'decimal', operator: 'greaterThanOrEqual', formulae: [0], allowBlank: true };
   }
